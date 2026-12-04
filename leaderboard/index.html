@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chess960 LLM Leaderboard</title>
+  <style>
+    :root {
+      --bg: #fafafa;
+      --surface: #ffffff;
+      --border: #e5e7eb;
+      --border-strong: #d1d5db;
+      --ink: #111827;
+      --ink-2: #4b5563;
+      --ink-3: #6b7280;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --win: #15803d;
+      --draw: #9ca3af;
+      --loss: #b91c1c;
+      --warn: #b45309;
+      --sq-light: #f3efe6;
+      --sq-dark: #c7b89e;
+      --sq-hi: #fde68a;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 24px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title-block h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink-2);
+      vertical-align: middle;
+    }
+    .badge-accent {
+      border-color: #bfdbfe;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .subtitle {
+      margin: 6px 0 0;
+      color: var(--ink-2);
+      max-width: 72ch;
+      font-size: 13px;
+    }
+    .header-meta {
+      text-align: right;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .btn:hover { background: #f3f4f6; }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+
+    /* Minimalist nav tabs */
+    nav.tabs {
+      display: flex;
+      gap: 4px;
+      margin: 18px 0 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    nav.tabs a {
+      text-decoration: none;
+      color: var(--ink-2);
+      font-weight: 500;
+      font-size: 13.5px;
+      padding: 8px 14px;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.12s, border-color 0.12s;
+    }
+    nav.tabs a:hover { color: var(--ink); }
+    nav.tabs a.active {
+      color: var(--ink);
+      border-bottom-color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* KPI strip */
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .kpi .label {
+      font-size: 11.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+    }
+    .kpi .val {
+      margin-top: 4px;
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 650;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi .sub {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--ink-3);
+    }
+
+    /* Cards & tables */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 18px;
+      overflow: hidden;
+    }
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 650;
+    }
+    .card-head .hint {
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    input.search, select.filter {
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12.5px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    thead th {
+      text-align: right;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--ink-2);
+      background: #f9fafb;
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+      user-select: none;
+    }
+    thead th.sortable { cursor: pointer; }
+    thead th.sortable:hover { color: var(--ink); background: #f3f4f6; }
+    thead th.left, tbody td.left { text-align: left; }
+    tbody td {
+      text-align: right;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover { background: #f9fafb; }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .muted { color: var(--ink-3); }
+    .pos-delta { color: var(--win); }
+    .neg-delta { color: var(--loss); }
+
+    /* WDL microbar */
+    .wdl-bar {
+      display: inline-flex;
+      width: 66px;
+      height: 7px;
+      border-radius: 3px;
+      overflow: hidden;
+      background: #f3f4f6;
+      vertical-align: middle;
+      margin-left: 6px;
+    }
+    .wdl-w { background: var(--win); }
+    .wdl-d { background: var(--draw); }
+    .wdl-l { background: var(--loss); }
+
+    /* Charts grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 16px;
+    }
+    .chart-body { padding: 14px 16px 16px; }
+    .chart-empty {
+      padding: 28px 16px;
+      text-align: center;
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+
+    /* Games + Replay viewer */
+    .games-layout {
+      display: grid;
+      grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.35fr);
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 900px) {
+      .games-layout { grid-template-columns: 1fr; }
+    }
+    .game-row { cursor: pointer; }
+    .game-row.selected { background: var(--accent-soft) !important; }
+    .replay-body { padding: 14px 16px; }
+    .replay-top {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    .board-col { flex: 0 0 auto; }
+    .board {
+      display: grid;
+      grid-template-columns: 18px repeat(8, 38px);
+      grid-template-rows: repeat(8, 38px) 18px;
+      border: 1px solid var(--border-strong);
+      border-radius: 4px;
+      overflow: hidden;
+      background: var(--surface);
+      user-select: none;
+    }
+    .sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      line-height: 1;
+    }
+    .sq.light { background: var(--sq-light); }
+    .sq.dark { background: var(--sq-dark); }
+    .sq.hi { background: var(--sq-hi) !important; }
+    .coord {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-3);
+      background: #f9fafb;
+    }
+    .replay-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .moves-col {
+      flex: 1 1 200px;
+      min-width: 200px;
+      max-height: 360px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      background: #fcfcfd;
+    }
+    .move-chip {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 2px 6px;
+      margin: 2px;
+      border-radius: 4px;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .move-chip:hover { background: #f3f4f6; }
+    .move-chip.active {
+      background: var(--accent-soft);
+      border-color: #93c5fd;
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .ply-meta {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .dialog-step {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 5px 8px;
+      margin-top: 5px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .dialog-step.rejected {
+      border-color: #fecaca;
+      background: #fef2f2;
+      color: var(--loss);
+    }
+    .pill {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: #f9fafb;
+    }
+    .pill-win { border-color: #bbf7d0; background: #f0fdf4; color: var(--win); }
+    .pill-loss { border-color: #fecaca; background: #fef2f2; color: var(--loss); }
+    .pill-draw { border-color: #e5e7eb; background: #f3f4f6; color: var(--ink-2); }
+
+    .notice {
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--ink-2);
+      background: #f9fafb;
+      border-top: 1px solid var(--border);
+    }
+    .hidden { display: none !important; }
+    footer {
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--ink-3);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    footer a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dotted var(--border-strong); }
+    footer a:hover { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title-block">
+        <h1>
+          Chess960 LLM Leaderboard
+          <span class="badge badge-accent">Fischer Random</span>
+          <span class="badge">BAML v1 · Protocol v2</span>
+        </h1>
+        <p class="subtitle">
+          Agentic Chess960 benchmark via a faithful 3-action dialog
+          (<code>get_current_board</code> / <code>get_legal_moves</code> / <code>make_move</code>)
+          across 40 stratified Scharnagl positions + <strong>#518 (standard chess)</strong> control,
+          both colors, against Random (durability) and Stockfish-960 (Elo anchor).
+          <em>Chess960 Elo is provisional and not comparable to standard-chess Elo.</em>
+        </p>
+      </div>
+      <div class="header-meta">
+        <div id="meta-line">Loading dataset…</div>
+        <div class="controls">
+          <button class="btn" id="btn-refresh" title="Reload live data from localhost server">Refresh</button>
+          <a class="btn" href="data.json" target="_blank" rel="noopener">data.json</a>
+        </div>
+      </div>
+    </header>
+
+    <nav class="tabs" id="nav-tabs">
+      <a href="#leaderboard" data-tab="leaderboard">Leaderboard</a>
+      <a href="#charts" data-tab="charts">Charts</a>
+      <a href="#games" data-tab="games">Games &amp; Replay</a>
+      <a href="#suite" data-tab="suite">Position Suite</a>
+    </nav>
+
+    <section class="kpis" id="kpi-strip"></section>
+
+    <!-- TAB 1: LEADERBOARD -->
+    <section id="tab-leaderboard">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>LLM Rankings</h2>
+            <span class="hint">Click any column header to sort. Anchor bots are listed separately below.</span>
+          </div>
+          <div class="controls">
+            <input class="search" id="model-search" type="search" placeholder="Filter models…">
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="models-table">
+            <thead>
+              <tr>
+                <th class="left">#</th>
+                <th class="left sortable" data-col="name">Model</th>
+                <th class="left sortable" data-col="thinking_level">Thinking</th>
+                <th class="sortable" data-col="elo">Elo (960)</th>
+                <th>95% CI</th>
+                <th class="sortable" data-col="games">Games</th>
+                <th class="sortable" data-col="winrate">W / D / L</th>
+                <th class="sortable" data-col="chess960_score_pct">960 Score</th>
+                <th class="sortable" data-col="control_518_score_pct">#518 Ctrl</th>
+                <th class="sortable" data-col="mem_gap">Δ (518−960)</th>
+                <th class="sortable" data-col="random_score_pct">vs Random</th>
+                <th class="sortable" data-col="engine_score_pct">vs Engine</th>
+                <th class="sortable" data-col="llm_score_pct">vs LLM</th>
+                <th class="sortable" data-col="completion_rate">Completion</th>
+                <th class="sortable" data-col="mistakes_per_game">Mistakes/G</th>
+                <th class="sortable" data-col="castling_rate">Castling</th>
+                <th class="sortable" data-col="avg_tokens_per_game">Tokens/G</th>
+                <th class="sortable" data-col="avg_cost_usd_per_game">Est $/G</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="notice">
+          <strong>Scoring notes:</strong> Elo uses joint Anchored Bradley-Terry MLE over calibrated Chess960 anchors and LLM head-to-head matches with 95% Fisher CI (omitted on shutouts).
+          <strong>Δ (518−960)</strong> measures standard-chess memorization lift over Chess960.
+          <strong>Completion %</strong> penalizes only forfeits caused by the evaluated model.
+          <strong>Tokens/G &amp; Est $/G</strong> reflect normalized benchmark prompt tokens priced at public API token rates.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Anchor Opponents</h2>
+            <span class="hint">Reference baselines used for durability and Elo anchoring (not ranked as LLMs).</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="anchors-table">
+            <thead>
+              <tr>
+                <th class="left">Anchor</th>
+                <th class="left">Kind</th>
+                <th>Calibrated Elo</th>
+                <th>Games</th>
+                <th>W / D / L</th>
+                <th>960 Score</th>
+                <th>#518 Ctrl</th>
+                <th>Avg Plies</th>
+                <th>Completion</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CHARTS -->
+    <section id="tab-charts" class="hidden">
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Chess960 Rating &amp; Win Rate</h2>
+              <span class="hint">MLE Elo ± 95% CI (falls back to overall score % when Elo is unanchored)</span>
+            </div>
+          </div>
+          <div class="chart-body" id="chart-elo"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Memorization Gap: #518 vs Chess960</h2>
+              <span class="hint">Score % on standard start (#518) vs stratified Chess960 starts</span>
+            </div>
+          </div>
+          <div class="chart-body" id="chart-gap"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Protocol Durability &amp; Efficiency</h2>
+              <span class="hint">Completion % vs Mistakes/Game across all recorded players</span>
+            </div>
+          </div>
+          <div class="chart-body" id="chart-durability"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Game Outcomes Breakdown</h2>
+              <span class="hint">Termination reasons across the canonical v2 dataset</span>
+            </div>
+          </div>
+          <div class="chart-body" id="chart-terminations"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <h2>Cost vs. Chess960 Elo (Pareto Frontier)</h2>
+              <span class="hint">Estimated public API $/game (1 LLM side) vs. calibrated Chess960 Elo</span>
+            </div>
+          </div>
+          <div class="chart-body" id="chart-cost-elo"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: GAMES & REPLAY -->
+    <section id="tab-games" class="hidden">
+      <div class="games-layout">
+        <div class="card">
+          <div class="card-head">
+            <h2>Recorded Games</h2>
+            <div class="controls">
+              <input class="search" id="game-search" type="search" placeholder="Filter player or #pos…">
+              <select class="filter" id="game-reason-filter">
+                <option value="">All reasons</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap" style="max-height: 620px; overflow-y: auto;">
+            <table id="games-table">
+              <thead>
+                <tr>
+                  <th class="left">Pos</th>
+                  <th class="left">White</th>
+                  <th class="left">Black</th>
+                  <th class="left">Result</th>
+                  <th class="left">Reason</th>
+                  <th>Plies</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" id="replay-card">
+          <div class="card-head">
+            <div>
+              <h2 id="replay-title">Select a game to inspect</h2>
+              <span class="hint" id="replay-sub">Use ← / → keys to step ply-by-ply through board state and 3-action dialog traces.</span>
+            </div>
+            <div class="controls">
+              <button class="btn" id="btn-copy-pgn" disabled>Copy PGN</button>
+              <a class="btn hidden" id="btn-raw-json" target="_blank" rel="noopener">Raw JSON</a>
+            </div>
+          </div>
+          <div class="replay-body" id="replay-body">
+            <div class="chart-empty">Pick any game from the list to inspect its Chess960 board replay, PGN, and per-ply dialog trace.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SUITE -->
+    <section id="tab-suite" class="hidden">
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <h2>Stratified 41-Position Chess960 Suite</h2>
+            <span class="hint">40 balanced Scharnagl positions (uniform across all 10 KRN buckets, 4 light-bishop files, 4 dark-bishop files) + #518 control.</span>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table id="suite-table">
+            <thead>
+              <tr>
+                <th class="left">ID</th>
+                <th class="left">Back Rank</th>
+                <th class="left">Role</th>
+                <th class="left">Shredder-FEN</th>
+                <th>Games Logged</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <div>
+        Repo-native scientific dataset:
+        <a href="dataset/games.jsonl" target="_blank">games.jsonl</a> ·
+        <a href="dataset/plies.jsonl" target="_blank">plies.jsonl</a> ·
+        <a href="dataset/manifest.json" target="_blank">manifest.json</a> ·
+        <a href="dataset/positions.json" target="_blank">positions.json</a> ·
+        <a href="dataset/anchors.json" target="_blank">anchors.json</a>
+      </div>
+      <div>
+        Inspired by <a href="https://maxim-saplin.github.io/llm_chess/#leaderboard" target="_blank" rel="noopener">maxim-saplin/llm_chess</a> · Built in BAML v1
+      </div>
+    </footer>
+  </div>
+
+  <script src="data.js"></script>
+  <script>
+    const PIECES = {
+      K: "\u2654", Q: "\u2655", R: "\u2656", B: "\u2657", N: "\u2658", P: "\u2659",
+      k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F",
+    };
+
+    const state = {
+      payload: null,
+      sortCol: "elo",
+      sortDir: -1,
+      selectedGameIdx: 0,
+      selectedPly: 0, // 0 = start_fen, k = after plies[k-1]
+    };
+
+    function el(tag, attrs, text) {
+      const node = document.createElement(tag);
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v === null || v === undefined) continue;
+          if (k === "class") node.className = v;
+          else if (k === "style") node.setAttribute("style", v);
+          else node.setAttribute(k, String(v));
+        }
+      }
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function svgEl(tag, attrs, text) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      if (attrs) {
+        for (const [k, v] of Object.entries(attrs)) {
+          if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+        }
+      }
+      if (text !== undefined && text !== null) node.textContent = String(text);
+      return node;
+    }
+
+    function winRate(r) {
+      return r.games > 0 ? ((r.wins + 0.5 * r.draws) / r.games) * 100 : null;
+    }
+
+    function memGap(r) {
+      if (r.control_518_score_pct == null || r.chess960_score_pct == null) return null;
+      return r.control_518_score_pct - r.chess960_score_pct;
+    }
+
+    function fmtPct(v, n) {
+      if (v == null) return "—";
+      return n != null ? `${v.toFixed(1)}% (${n})` : `${v.toFixed(1)}%`;
+    }
+
+    function fmtElo(v) {
+      return v == null ? "—" : v.toFixed(0);
+    }
+
+    function fmtCi(lo, hi) {
+      return (lo != null && hi != null) ? `${lo.toFixed(0)}..${hi.toFixed(0)}` : "—";
+    }
+
+    function fmtTokens(v) {
+      if (!v) return "—";
+      return v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(Math.round(v));
+    }
+
+    function fmtUsd(v) {
+      if (v == null) return "—";
+      return v < 0.01 ? "<$0.01" : `$${v.toFixed(2)}`;
+    }
+
+    function makeWdlBar(r) {
+      const wrap = el("span", { class: "wdl-bar" });
+      if (r.games <= 0) return wrap;
+      const wp = (r.wins / r.games) * 100;
+      const dp = (r.draws / r.games) * 100;
+      const lp = (r.losses / r.games) * 100;
+      if (wp > 0) wrap.appendChild(el("span", { class: "wdl-w", style: `width:${wp}%` }));
+      if (dp > 0) wrap.appendChild(el("span", { class: "wdl-d", style: `width:${dp}%` }));
+      if (lp > 0) wrap.appendChild(el("span", { class: "wdl-l", style: `width:${lp}%` }));
+      return wrap;
+    }
+
+    function renderKpis(p) {
+      const strip = document.getElementById("kpi-strip");
+      strip.replaceChildren();
+      const totalPlies = (p.games || []).reduce((a, e) => a + (e.game.plies_played || 0), 0);
+      const totalTokens = (p.models || []).reduce(
+        (a, m) => a + (m.total_input_tokens || 0) + (m.total_output_tokens || 0),
+        0,
+      );
+      const items = [
+        { label: "LLM Models", val: String((p.models || []).length), sub: `${(p.anchors || []).length} anchor baseline(s)` },
+        { label: "Canonical Games", val: String(p.total_games || 0), sub: `${totalPlies.toLocaleString()} total plies logged` },
+        { label: "Suite Coverage", val: `${p.positions_covered || 0} / ${p.suite_size || 41}`, sub: "Stratified 960 + #518 control" },
+        { label: "LLM Tokens Logged", val: fmtTokens(totalTokens), sub: `Schema v${p.schema_version || 2} · git-tracked` },
+      ];
+      for (const it of items) {
+        const card = el("div", { class: "kpi" });
+        card.appendChild(el("div", { class: "label" }, it.label));
+        card.appendChild(el("div", { class: "val" }, it.val));
+        card.appendChild(el("div", { class: "sub" }, it.sub));
+        strip.appendChild(card);
+      }
+    }
+
+    function sortValue(r, col) {
+      if (col === "name") return r.name.toLowerCase();
+      if (col === "winrate") return winRate(r) ?? -Infinity;
+      if (col === "mem_gap") return memGap(r) ?? -Infinity;
+      const v = r[col];
+      return v == null ? -Infinity : v;
+    }
+
+    function renderModelsTable(p) {
+      const query = (document.getElementById("model-search").value || "").trim().toLowerCase();
+      const rows = (p.models || []).filter((r) => !query || r.name.toLowerCase().includes(query));
+      rows.sort((a, b) => {
+        const va = sortValue(a, state.sortCol);
+        const vb = sortValue(b, state.sortCol);
+        if (va !== vb) {
+          if (typeof va === "string" && typeof vb === "string") {
+            return va.localeCompare(vb) * state.sortDir;
+          }
+          return (va > vb ? 1 : -1) * state.sortDir;
+        }
+        return (winRate(b) ?? -1) - (winRate(a) ?? -1);
+      });
+
+      const tbody = document.querySelector("#models-table tbody");
+      tbody.replaceChildren();
+      if (rows.length === 0) {
+        const tr = el("tr");
+        const td = el("td", { class: "left muted", colspan: "15" },
+          query ? "No models match your filter." : "No v2 LLM games recorded yet — run `baml run eval.run_llm_suite -- --model ... --positions_csv \"518,0\"` to populate.");
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+        return;
+      }
+
+      rows.forEach((r, idx) => {
+        const tr = el("tr");
+        tr.appendChild(el("td", { class: "left mono muted" }, idx + 1));
+        tr.appendChild(el("td", { class: "left mono" }, r.name));
+        const thTd = el("td", { class: "left" });
+        const thVal = r.thinking_level || "none";
+        thTd.appendChild(el("span", { class: thVal === "none" ? "badge" : "badge badge-accent" }, thVal));
+        tr.appendChild(thTd);
+        tr.appendChild(el("td", { class: "mono" }, fmtElo(r.elo)));
+        tr.appendChild(el("td", { class: "mono muted" }, fmtCi(r.elo_ci_low, r.elo_ci_high)));
+        tr.appendChild(el("td", { class: "mono" }, r.games));
+
+        const wdlTd = el("td", { class: "mono" });
+        wdlTd.appendChild(document.createTextNode(`${r.wins}/${r.draws}/${r.losses}`));
+        wdlTd.appendChild(makeWdlBar(r));
+        tr.appendChild(wdlTd);
+
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.chess960_score_pct, r.chess960_games)));
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.control_518_score_pct, r.control_518_games)));
+
+        const gap = memGap(r);
+        const gapCls = gap == null ? "mono muted" : (gap > 0 ? "mono pos-delta" : "mono neg-delta");
+        const gapTxt = gap == null ? "—" : `${gap > 0 ? "+" : ""}${gap.toFixed(1)}pp`;
+        tr.appendChild(el("td", { class: gapCls }, gapTxt));
+
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.random_score_pct, r.random_games)));
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.engine_score_pct, r.engine_games)));
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.llm_score_pct, r.llm_games)));
+        tr.appendChild(el("td", { class: "mono" }, `${r.completion_rate.toFixed(1)}%`));
+        tr.appendChild(el("td", { class: "mono" }, r.mistakes_per_game.toFixed(2)));
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.castling_rate, r.castling_attempts)));
+        tr.appendChild(el("td", { class: "mono" }, fmtTokens(r.avg_tokens_per_game)));
+        tr.appendChild(el("td", { class: "mono" }, fmtUsd(r.avg_cost_usd_per_game)));
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderAnchorsTable(p) {
+      const tbody = document.querySelector("#anchors-table tbody");
+      tbody.replaceChildren();
+      const rows = p.anchors || [];
+      if (rows.length === 0) {
+        const tr = el("tr");
+        tr.appendChild(el("td", { class: "left muted", colspan: "9" }, "No anchor games recorded yet."));
+        tbody.appendChild(tr);
+        return;
+      }
+      for (const r of rows) {
+        const tr = el("tr");
+        tr.appendChild(el("td", { class: "left mono" }, r.name));
+        tr.appendChild(el("td", { class: "left" }, r.kind));
+        tr.appendChild(el("td", { class: "mono" }, fmtElo(r.elo)));
+        tr.appendChild(el("td", { class: "mono" }, r.games));
+        const wdlTd = el("td", { class: "mono" });
+        wdlTd.appendChild(document.createTextNode(`${r.wins}/${r.draws}/${r.losses}`));
+        wdlTd.appendChild(makeWdlBar(r));
+        tr.appendChild(wdlTd);
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.chess960_score_pct, r.chess960_games)));
+        tr.appendChild(el("td", { class: "mono" }, fmtPct(r.control_518_score_pct, r.control_518_games)));
+        tr.appendChild(el("td", { class: "mono" }, r.avg_plies.toFixed(1)));
+        tr.appendChild(el("td", { class: "mono" }, `${r.completion_rate.toFixed(1)}%`));
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderCharts(p) {
+      renderEloChart(p);
+      renderGapChart(p);
+      renderDurabilityChart(p);
+      renderTerminationsChart(p);
+      renderCostEloChart(p);
+    }
+
+    function renderCostEloChart(p) {
+      const host = document.getElementById("chart-cost-elo");
+      host.replaceChildren();
+      const rows = (p.models || []).filter((r) => r.elo != null && r.avg_cost_usd_per_game != null);
+      if (rows.length === 0) {
+        host.appendChild(el("div", { class: "chart-empty" }, "Need rated models with cost estimates to plot Cost vs. Elo."));
+        return;
+      }
+      const W = 520, H = 230, padL = 48, padR = 24, padT = 18, padB = 34;
+      const maxCost = Math.max(0.10, ...rows.map((r) => r.avg_cost_usd_per_game)) * 1.15;
+      const minElo = Math.min(0, ...rows.map((r) => r.elo)) - 50;
+      const maxElo = Math.max(900, ...rows.map((r) => r.elo)) + 80;
+      const sx = (c) => padL + (c / maxCost) * (W - padL - padR);
+      const sy = (e) => H - padB - ((e - minElo) / (maxElo - minElo)) * (H - padT - padB);
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+      for (const eTick of [0, 300, 600, 900]) {
+        if (eTick < minElo || eTick > maxElo) continue;
+        const y = sy(eTick);
+        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#e5e7eb" }));
+        svg.appendChild(svgEl("text", { x: padL - 6, y: y + 3.5, "text-anchor": "end", "font-size": 10, fill: "#6b7280", "font-family": "var(--mono)" }, String(eTick)));
+      }
+      for (let i = 0; i <= 4; i++) {
+        const c = (maxCost * i) / 4;
+        const x = sx(c);
+        svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#f3f4f6" }));
+        svg.appendChild(svgEl("text", { x, y: H - 14, "text-anchor": "middle", "font-size": 10, fill: "#6b7280", "font-family": "var(--mono)" }, `$${c.toFixed(2)}`));
+      }
+      svg.appendChild(svgEl("text", { x: W / 2, y: H - 2, "text-anchor": "middle", "font-size": 10, fill: "#6b7280" }, "Estimated API Cost / Game (USD, 1 side)"));
+      for (const r of rows) {
+        const cx = sx(r.avg_cost_usd_per_game);
+        const cy = sy(r.elo);
+        const fill = r.thinking_level && r.thinking_level !== "none" ? "#1d4ed8" : "#15803d";
+        svg.appendChild(svgEl("circle", { cx, cy, r: 5, fill }));
+        svg.appendChild(svgEl("text", { x: cx + 7, y: cy + 3.5, "font-size": 9.5, fill: "#111827", "font-family": "var(--mono)" }, r.name.replace(/^[^/]+\//, "")));
+      }
+      host.appendChild(svg);
+    }
+
+    function renderEloChart(p) {
+      const host = document.getElementById("chart-elo");
+      host.replaceChildren();
+      const rows = [...(p.models || [])];
+      if (rows.length === 0) {
+        host.appendChild(el("div", { class: "chart-empty" }, "Run LLM games to plot Chess960 Elo and 95% confidence intervals."));
+        return;
+      }
+      const hasElo = rows.some((r) => r.elo != null);
+      const W = 520, rowH = 34, padL = 175, padR = 48, padT = 22, padB = 26;
+      const H = padT + rows.length * rowH + padB;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+
+      if (hasElo) {
+        const minX = 0, maxX = 2400;
+        const sx = (v) => padL + ((Math.max(minX, Math.min(maxX, v)) - minX) / (maxX - minX)) * (W - padL - padR);
+        for (const tick of [250, 800, 1320, 1800, 2200]) {
+          const x = sx(tick);
+          svg.appendChild(svgEl("line", { x1: x, y1: padT - 4, x2: x, y2: H - padB, stroke: "#e5e7eb", "stroke-dasharray": tick === 250 || tick === 1320 ? "3,3" : null }));
+          svg.appendChild(svgEl("text", { x, y: H - 8, "text-anchor": "middle", "font-size": 10, fill: "#6b7280", "font-family": "var(--mono)" },
+            tick === 250 ? "250 (Rnd)" : tick === 1320 ? "1320 (SF-L0)" : String(tick)));
+        }
+        rows.forEach((r, i) => {
+          const y = padT + i * rowH + rowH / 2;
+          svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "#111827", "font-family": "var(--mono)" }, r.name.slice(0, 24)));
+          if (r.elo != null) {
+            if (r.elo_ci_low != null && r.elo_ci_high != null) {
+              svg.appendChild(svgEl("line", { x1: sx(r.elo_ci_low), y1: y, x2: sx(r.elo_ci_high), y2: y, stroke: "#93c5fd", "stroke-width": 4, "stroke-linecap": "round" }));
+            }
+            svg.appendChild(svgEl("circle", { cx: sx(r.elo), cy: y, r: 4.5, fill: "#1d4ed8" }));
+            svg.appendChild(svgEl("text", { x: sx(r.elo) + 8, y: y + 4, "font-size": 10.5, fill: "#1d4ed8", "font-family": "var(--mono)" }, r.elo.toFixed(0)));
+          } else {
+            svg.appendChild(svgEl("text", { x: padL + 6, y: y + 4, "font-size": 10.5, fill: "#9ca3af", "font-family": "var(--mono)" }, `unanchored (${(winRate(r) ?? 0).toFixed(0)}% score)`));
+          }
+        });
+      } else {
+        const sx = (pct) => padL + (pct / 100) * (W - padL - padR);
+        for (const tick of [0, 25, 50, 75, 100]) {
+          const x = sx(tick);
+          svg.appendChild(svgEl("line", { x1: x, y1: padT - 4, x2: x, y2: H - padB, stroke: "#e5e7eb" }));
+          svg.appendChild(svgEl("text", { x, y: H - 8, "text-anchor": "middle", "font-size": 10, fill: "#6b7280", "font-family": "var(--mono)" }, `${tick}%`));
+        }
+        rows.forEach((r, i) => {
+          const y = padT + i * rowH + rowH / 2;
+          const pct = winRate(r) ?? 0;
+          svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "#111827", "font-family": "var(--mono)" }, r.name.slice(0, 24)));
+          svg.appendChild(svgEl("rect", { x: padL, y: y - 7, width: Math.max(2, sx(pct) - padL), height: 14, rx: 3, fill: "#1d4ed8" }));
+          svg.appendChild(svgEl("text", { x: sx(pct) + 6, y: y + 4, "font-size": 10.5, fill: "#374151", "font-family": "var(--mono)" }, `${pct.toFixed(1)}%`));
+        });
+      }
+      host.appendChild(svg);
+    }
+
+    function renderGapChart(p) {
+      const host = document.getElementById("chart-gap");
+      host.replaceChildren();
+      const rows = (p.models || []).filter((r) => r.chess960_score_pct != null || r.control_518_score_pct != null);
+      if (rows.length === 0) {
+        host.appendChild(el("div", { class: "chart-empty" }, "Play both #518 control and Chess960 starts to compare the memorization gap."));
+        return;
+      }
+      const W = 520, rowH = 40, padL = 175, padR = 46, padT = 26, padB = 24;
+      const H = padT + rows.length * rowH + padB;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+      const sx = (pct) => padL + (pct / 100) * (W - padL - padR);
+      // Legend
+      svg.appendChild(svgEl("rect", { x: padL, y: 6, width: 10, height: 10, rx: 2, fill: "#1d4ed8" }));
+      svg.appendChild(svgEl("text", { x: padL + 15, y: 15, "font-size": 10.5, fill: "#374151" }, "Chess960"));
+      svg.appendChild(svgEl("rect", { x: padL + 84, y: 6, width: 10, height: 10, rx: 2, fill: "#9ca3af" }));
+      svg.appendChild(svgEl("text", { x: padL + 99, y: 15, "font-size": 10.5, fill: "#374151" }, "#518 Standard"));
+
+      for (const tick of [0, 50, 100]) {
+        const x = sx(tick);
+        svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e5e7eb" }));
+        svg.appendChild(svgEl("text", { x, y: H - 6, "text-anchor": "middle", "font-size": 10, fill: "#6b7280", "font-family": "var(--mono)" }, `${tick}%`));
+      }
+      rows.forEach((r, i) => {
+        const y = padT + i * rowH + 6;
+        svg.appendChild(svgEl("text", { x: padL - 8, y: y + 16, "text-anchor": "end", "font-size": 11, fill: "#111827", "font-family": "var(--mono)" }, r.name.slice(0, 24)));
+        if (r.chess960_score_pct != null) {
+          svg.appendChild(svgEl("rect", { x: padL, y: y, width: Math.max(2, sx(r.chess960_score_pct) - padL), height: 11, rx: 2, fill: "#1d4ed8" }));
+          svg.appendChild(svgEl("text", { x: sx(r.chess960_score_pct) + 5, y: y + 9, "font-size": 10, fill: "#1d4ed8", "font-family": "var(--mono)" }, `${r.chess960_score_pct.toFixed(0)}%`));
+        }
+        if (r.control_518_score_pct != null) {
+          svg.appendChild(svgEl("rect", { x: padL, y: y + 14, width: Math.max(2, sx(r.control_518_score_pct) - padL), height: 11, rx: 2, fill: "#9ca3af" }));
+          svg.appendChild(svgEl("text", { x: sx(r.control_518_score_pct) + 5, y: y + 23, "font-size": 10, fill: "#4b5563", "font-family": "var(--mono)" }, `${r.control_518_score_pct.toFixed(0)}%`));
+        }
+      });
+      host.appendChild(svg);
+    }
+
+    function renderDurabilityChart(p) {
+      const host = document.getElementById("chart-durability");
+      host.replaceChildren();
+      const rows = [...(p.models || []), ...(p.anchors || [])];
+      if (rows.length === 0) {
+        host.appendChild(el("div", { class: "chart-empty" }, "No players logged yet."));
+        return;
+      }
+      const W = 520, rowH = 30, padL = 175, padR = 64, padT = 16, padB = 24;
+      const H = padT + rows.length * rowH + padB;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+      const sx = (pct) => padL + (pct / 100) * (W - padL - padR);
+      for (const tick of [0, 50, 100]) {
+        const x = sx(tick);
+        svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#e5e7eb" }));
+        svg.appendChild(svgEl("text", { x, y: H - 6, "text-anchor": "middle", "font-size": 10, fill: "#6b7280", "font-family": "var(--mono)" }, `${tick}%`));
+      }
+      rows.forEach((r, i) => {
+        const y = padT + i * rowH + rowH / 2;
+        const color = r.kind === "llm" ? "#15803d" : "#9ca3af";
+        svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "#111827", "font-family": "var(--mono)" }, r.name.slice(0, 24)));
+        svg.appendChild(svgEl("rect", { x: padL, y: y - 6, width: Math.max(2, sx(r.completion_rate) - padL), height: 12, rx: 3, fill: color }));
+        svg.appendChild(svgEl("text", { x: sx(r.completion_rate) + 6, y: y + 4, "font-size": 10, fill: "#374151", "font-family": "var(--mono)" },
+          `${r.completion_rate.toFixed(0)}% · ${r.mistakes_per_game.toFixed(1)}m`));
+      });
+      host.appendChild(svg);
+    }
+
+    function renderTerminationsChart(p) {
+      const host = document.getElementById("chart-terminations");
+      host.replaceChildren();
+      const games = p.games || [];
+      if (games.length === 0) {
+        host.appendChild(el("div", { class: "chart-empty" }, "No games logged yet."));
+        return;
+      }
+      const counts = new Map();
+      for (const e of games) {
+        counts.set(e.game.reason, (counts.get(e.game.reason) || 0) + 1);
+      }
+      const entries = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+      const maxC = Math.max(...entries.map((e) => e[1]));
+      const W = 520, rowH = 30, padL = 175, padR = 46, padT = 14, padB = 14;
+      const H = padT + entries.length * rowH + padB;
+      const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%" });
+      const sx = (c) => padL + (c / maxC) * (W - padL - padR);
+      entries.forEach(([reason, c], i) => {
+        const y = padT + i * rowH + rowH / 2;
+        const fill = reason === "checkmate" ? "#15803d" : (reason.includes("wrong") || reason === "max_turns" || reason === "illegal_move") ? "#b91c1c" : "#6b7280";
+        svg.appendChild(svgEl("text", { x: padL - 8, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "#111827", "font-family": "var(--mono)" }, reason));
+        svg.appendChild(svgEl("rect", { x: padL, y: y - 6, width: Math.max(4, sx(c) - padL), height: 12, rx: 3, fill }));
+        svg.appendChild(svgEl("text", { x: sx(c) + 6, y: y + 4, "font-size": 10.5, fill: "#374151", "font-family": "var(--mono)" }, String(c)));
+      });
+      host.appendChild(svg);
+    }
+
+    // --- Games & Interactive Chess960 Replay ---
+    function populateReasonFilter(p) {
+      const sel = document.getElementById("game-reason-filter");
+      const current = sel.value;
+      const reasons = [...new Set((p.games || []).map((e) => e.game.reason))].sort();
+      sel.replaceChildren(el("option", { value: "" }, "All reasons"));
+      for (const r of reasons) sel.appendChild(el("option", { value: r }, r));
+      sel.value = current;
+    }
+
+    function filteredGames() {
+      const games = (state.payload && state.payload.games) || [];
+      const q = (document.getElementById("game-search").value || "").trim().toLowerCase();
+      const rf = document.getElementById("game-reason-filter").value;
+      return games
+        .map((e, origIdx) => ({ ...e, origIdx }))
+        .filter(({ game }) => {
+          if (rf && game.reason !== rf) return false;
+          if (!q) return true;
+          return (
+            game.white_name.toLowerCase().includes(q) ||
+            game.black_name.toLowerCase().includes(q) ||
+            String(game.position_id) === q ||
+            `#${game.position_id}` === q
+          );
+        });
+    }
+
+    function renderGamesTable() {
+      const list = filteredGames();
+      const tbody = document.querySelector("#games-table tbody");
+      tbody.replaceChildren();
+      if (list.length === 0) {
+        const tr = el("tr");
+        tr.appendChild(el("td", { class: "left muted", colspan: "6" }, "No matching games."));
+        tbody.appendChild(tr);
+        return;
+      }
+      for (const item of list) {
+        const g = item.game;
+        const tr = el("tr", { class: `game-row${item.origIdx === state.selectedGameIdx ? " selected" : ""}` });
+        tr.addEventListener("click", () => {
+          state.selectedGameIdx = item.origIdx;
+          state.selectedPly = g.plies.length;
+          renderGamesTable();
+          renderReplay();
+        });
+        tr.appendChild(el("td", { class: "left mono" }, g.position_id === 518 ? "#518*" : `#${g.position_id}`));
+        tr.appendChild(el("td", { class: "left mono" }, g.white_name));
+        tr.appendChild(el("td", { class: "left mono" }, g.black_name));
+        const resPill = g.winner === "white" ? "1-0" : g.winner === "black" ? "0-1" : "½-½";
+        const pillCls = g.winner === "draw" ? "pill pill-draw" : "pill pill-win";
+        const tdRes = el("td", { class: "left" });
+        tdRes.appendChild(el("span", { class: pillCls }, resPill));
+        tr.appendChild(tdRes);
+        tr.appendChild(el("td", { class: "left mono muted" }, g.reason));
+        tr.appendChild(el("td", { class: "mono" }, g.plies_played));
+        tbody.appendChild(tr);
+      }
+    }
+
+    function parseFenBoard(fen) {
+      const rows = (fen || "").split(" ")[0].split("/");
+      const grid = [];
+      for (const row of rows) {
+        const line = [];
+        for (const ch of row) {
+          if (ch >= "1" && ch <= "8") {
+            for (let k = 0; k < Number(ch); k++) line.push("");
+          } else {
+            line.push(ch);
+          }
+        }
+        grid.push(line);
+      }
+      return grid;
+    }
+
+    function renderBoardElement(fen, highlightUci) {
+      const board = el("div", { class: "board" });
+      const grid = parseFenBoard(fen);
+      const fromSq = highlightUci && highlightUci.length >= 4 ? highlightUci.slice(0, 2) : null;
+      const toSq = highlightUci && highlightUci.length >= 4 ? highlightUci.slice(2, 4) : null;
+      const files = ["a", "b", "c", "d", "e", "f", "g", "h"];
+      for (let r = 0; r < 8; r++) {
+        board.appendChild(el("div", { class: "coord" }, String(8 - r)));
+        for (let f = 0; f < 8; f++) {
+          const sqName = `${files[f]}${8 - r}`;
+          const isLight = (r + f) % 2 === 0;
+          const hi = sqName === fromSq || sqName === toSq;
+          const piece = (grid[r] && grid[r][f]) || "";
+          board.appendChild(el("div", { class: `sq ${isLight ? "light" : "dark"}${hi ? " hi" : ""}`, title: sqName }, PIECES[piece] || ""));
+        }
+      }
+      board.appendChild(el("div", { class: "coord" }, ""));
+      for (const f of files) board.appendChild(el("div", { class: "coord" }, f));
+      return board;
+    }
+
+    function renderReplay() {
+      const games = (state.payload && state.payload.games) || [];
+      const entry = games[state.selectedGameIdx];
+      const title = document.getElementById("replay-title");
+      const sub = document.getElementById("replay-sub");
+      const body = document.getElementById("replay-body");
+      const copyBtn = document.getElementById("btn-copy-pgn");
+      const rawLink = document.getElementById("btn-raw-json");
+
+      if (!entry) {
+        title.textContent = "Select a game to inspect";
+        sub.textContent = "No games available yet.";
+        copyBtn.disabled = true;
+        rawLink.classList.add("hidden");
+        body.replaceChildren(el("div", { class: "chart-empty" }, "No recorded v2 games yet."));
+        return;
+      }
+
+      const g = entry.game;
+      const maxPly = g.plies.length;
+      state.selectedPly = Math.max(0, Math.min(maxPly, state.selectedPly));
+      const curPlyRec = state.selectedPly > 0 ? g.plies[state.selectedPly - 1] : null;
+      const fen = curPlyRec ? curPlyRec.fen_after : g.start_fen;
+
+      title.textContent = `${g.white_name} vs ${g.black_name} · Chess960 #${g.position_id}`;
+      sub.textContent = `Winner: ${g.winner} (${g.reason}) · ${g.plies_played} plies · ${(g.duration_ms / 1000).toFixed(2)}s · ${g.stockfish_name}`;
+      copyBtn.disabled = false;
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(g.pgn || "").then(() => {
+          copyBtn.textContent = "Copied!";
+          setTimeout(() => { copyBtn.textContent = "Copy PGN"; }, 1200);
+        });
+      };
+      if (window.location.protocol.startsWith("http")) {
+        rawLink.href = `/api/games/${encodeURIComponent(entry.file)}`;
+        rawLink.classList.remove("hidden");
+      } else {
+        rawLink.classList.add("hidden");
+      }
+
+      body.replaceChildren();
+      const top = el("div", { class: "replay-top" });
+
+      // Left: board + nav buttons
+      const boardCol = el("div", { class: "board-col" });
+      boardCol.appendChild(renderBoardElement(fen, curPlyRec ? curPlyRec.uci : null));
+      const nav = el("div", { class: "replay-nav" });
+      const bStart = el("button", { class: "btn" }, "|<");
+      const bPrev = el("button", { class: "btn" }, "←");
+      const counter = el("span", { class: "mono muted" }, `Ply ${state.selectedPly} / ${maxPly}`);
+      const bNext = el("button", { class: "btn" }, "→");
+      const bEnd = el("button", { class: "btn" }, ">|");
+      bStart.disabled = state.selectedPly === 0;
+      bPrev.disabled = state.selectedPly === 0;
+      bNext.disabled = state.selectedPly === maxPly;
+      bEnd.disabled = state.selectedPly === maxPly;
+      bStart.onclick = () => { state.selectedPly = 0; renderReplay(); };
+      bPrev.onclick = () => { state.selectedPly = Math.max(0, state.selectedPly - 1); renderReplay(); };
+      bNext.onclick = () => { state.selectedPly = Math.min(maxPly, state.selectedPly + 1); renderReplay(); };
+      bEnd.onclick = () => { state.selectedPly = maxPly; renderReplay(); };
+      nav.append(bStart, bPrev, counter, bNext, bEnd);
+      boardCol.appendChild(nav);
+      top.appendChild(boardCol);
+
+      // Right: clickable move list
+      const movesCol = el("div", { class: "moves-col" });
+      const startChip = el("span", { class: `move-chip${state.selectedPly === 0 ? " active" : ""}` }, "Start");
+      startChip.onclick = () => { state.selectedPly = 0; renderReplay(); };
+      movesCol.appendChild(startChip);
+      g.plies.forEach((p, i) => {
+        const plyNum = i + 1;
+        const prefix = p.side === "white" ? `${Math.floor(i / 2) + 1}. ` : "";
+        const label = `${prefix}${p.san}${p.is_castling ? " ♔" : ""}${p.mistakes > 0 ? " !" : ""}`;
+        const chip = el("span", {
+          class: `move-chip${state.selectedPly === plyNum ? " active" : ""}`,
+          title: `${p.uci} (${p.dialog_turns} turn(s), ${p.mistakes} mistake(s))`,
+        }, label);
+        chip.onclick = () => { state.selectedPly = plyNum; renderReplay(); };
+        movesCol.appendChild(chip);
+      });
+      top.appendChild(movesCol);
+      body.appendChild(top);
+
+      // Bottom: FEN + Per-ply dialog inspector
+      const meta = el("div", { class: "ply-meta" });
+      meta.appendChild(el("div", { class: "mono muted" }, `FEN: ${fen}`));
+      if (curPlyRec) {
+        const line = `Ply ${curPlyRec.ply + 1} (${curPlyRec.side}): ${curPlyRec.san} [${curPlyRec.uci}] · ${curPlyRec.dialog_turns} turn(s), ${curPlyRec.mistakes} mistake(s), ${curPlyRec.latency_ms}ms` +
+          ((curPlyRec.input_tokens || curPlyRec.output_tokens) ? ` · ${curPlyRec.input_tokens} in / ${curPlyRec.output_tokens} out / ${curPlyRec.reasoning_tokens} rsn tok` : "");
+        meta.appendChild(el("div", { style: "margin-top:6px;font-weight:500;" }, line));
+        if (curPlyRec.dialog && curPlyRec.dialog.length > 0) {
+          for (const step of curPlyRec.dialog) {
+            const box = el("div", { class: `dialog-step${step.accepted ? "" : " rejected"}` });
+            const left = `T${step.turn} ${step.action}${step.uci ? `("${step.uci}")` : ""}${step.castling_diagnostic ? ` [${step.castling_diagnostic}]` : ""}`;
+            const right = `${step.accepted ? "ok" : "rejected"} · ${step.latency_ms}ms · ${step.input_tokens}/${step.output_tokens} tok`;
+            box.appendChild(el("span", null, left));
+            box.appendChild(el("span", { class: "muted" }, right));
+            meta.appendChild(box);
+          }
+        }
+      }
+      body.appendChild(meta);
+    }
+
+    function renderSuiteTable(p) {
+      const tbody = document.querySelector("#suite-table tbody");
+      tbody.replaceChildren();
+      for (const s of (p.suite_positions || [])) {
+        const tr = el("tr");
+        tr.appendChild(el("td", { class: "left mono" }, `#${s.position_id}`));
+        const rankStr = `${s.back_rank}  ${[...s.back_rank].map((c) => PIECES[c] || c).join("")}`;
+        tr.appendChild(el("td", { class: "left mono" }, rankStr));
+        const roleTd = el("td", { class: "left" });
+        roleTd.appendChild(el("span", { class: s.is_control ? "badge badge-accent" : "badge" }, s.is_control ? "Standard Control" : "Chess960"));
+        tr.appendChild(roleTd);
+        tr.appendChild(el("td", { class: "left mono muted" }, s.start_fen));
+        tr.appendChild(el("td", { class: "mono" }, s.games_played));
+        tbody.appendChild(tr);
+      }
+    }
+
+    function renderAll(payload) {
+      state.payload = payload;
+      document.getElementById("meta-line").textContent =
+        `Updated ${payload.generated_at_utc} · ${payload.total_games} game(s)`;
+      renderKpis(payload);
+      renderModelsTable(payload);
+      renderAnchorsTable(payload);
+      renderCharts(payload);
+      populateReasonFilter(payload);
+      if (state.selectedGameIdx >= (payload.games || []).length) state.selectedGameIdx = 0;
+      const cur = (payload.games || [])[state.selectedGameIdx];
+      if (cur && state.selectedPly === 0) state.selectedPly = cur.game.plies.length;
+      renderGamesTable();
+      renderReplay();
+      renderSuiteTable(payload);
+    }
+
+    function setActiveTab(tab) {
+      const valid = ["leaderboard", "charts", "games", "suite"];
+      const active = valid.includes(tab) ? tab : "leaderboard";
+      for (const id of valid) {
+        document.getElementById(`tab-${id}`).classList.toggle("hidden", id !== active);
+      }
+      document.querySelectorAll("#nav-tabs a").forEach((a) => {
+        a.classList.toggle("active", a.dataset.tab === active);
+      });
+    }
+
+    function syncHash() {
+      setActiveTab((window.location.hash || "#leaderboard").replace("#", ""));
+    }
+
+    async function loadLive() {
+      if (window.location.protocol.startsWith("http")) {
+        try {
+          const resp = await fetch("./data.json", { cache: "no-store" });
+          if (resp.ok) {
+            renderAll(await resp.json());
+            return;
+          }
+        } catch (_) {}
+      }
+      if (window.LEADERBOARD_DATA) {
+        renderAll(window.LEADERBOARD_DATA);
+      }
+    }
+
+    // Wire interactions
+    window.addEventListener("hashchange", syncHash);
+    document.getElementById("model-search").addEventListener("input", () => state.payload && renderModelsTable(state.payload));
+    document.getElementById("game-search").addEventListener("input", renderGamesTable);
+    document.getElementById("game-reason-filter").addEventListener("change", renderGamesTable);
+    document.getElementById("btn-refresh").addEventListener("click", loadLive);
+
+    document.querySelectorAll("#models-table thead th.sortable").forEach((th) => {
+      th.addEventListener("click", () => {
+        const col = th.dataset.col;
+        if (state.sortCol === col) state.sortDir *= -1;
+        else {
+          state.sortCol = col;
+          state.sortDir = col === "name" || col === "mistakes_per_game" ? 1 : -1;
+        }
+        if (state.payload) renderModelsTable(state.payload);
+      });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (document.getElementById("tab-games").classList.contains("hidden")) return;
+      if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+      const games = (state.payload && state.payload.games) || [];
+      const cur = games[state.selectedGameIdx];
+      if (!cur) return;
+      if (e.key === "ArrowLeft") { state.selectedPly = Math.max(0, state.selectedPly - 1); renderReplay(); }
+      else if (e.key === "ArrowRight") { state.selectedPly = Math.min(cur.game.plies.length, state.selectedPly + 1); renderReplay(); }
+      else if (e.key === "Home") { state.selectedPly = 0; renderReplay(); }
+      else if (e.key === "End") { state.selectedPly = cur.game.plies.length; renderReplay(); }
+    });
+
+    syncHash();
+    if (window.LEADERBOARD_DATA) renderAll(window.LEADERBOARD_DATA);
+    loadLive();
+  </script>
+</body>
+</html>

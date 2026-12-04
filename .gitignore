@@ -1,0 +1,6 @@
+bridge/.venv/
+__pycache__/
+.baml/
+.DS_Store
+.agents/
+.claude/

@@ -1,0 +1,90 @@
+{
+  "generated_at_utc": "2026-12-04T07:33:04.202282Z",
+  "reference_anchor": "Stockfish-Elo1320-100ms",
+  "reference_elo": 1320.0,
+  "total_games": 176,
+  "positions": [
+    0,
+    97,
+    194,
+    291,
+    388,
+    518,
+    679,
+    873
+  ],
+  "anchors": [
+    {
+      "name": "Random",
+      "elo": -61.63432247045062,
+      "ci_low": -258.21451068261223,
+      "ci_high": 134.945865741711,
+      "games": 16,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo600-100ms",
+      "elo": 129.21417928020435,
+      "ci_low": 3.9744898818382097,
+      "ci_high": 254.45386867857047,
+      "games": 48,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo700-100ms",
+      "elo": 147.12668152522724,
+      "ci_low": 20.77587642230145,
+      "ci_high": 273.47748662815303,
+      "games": 32,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo800-100ms",
+      "elo": 305.41832427863466,
+      "ci_low": 140.96299677909968,
+      "ci_high": 469.87365177816963,
+      "games": 32,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo900-100ms",
+      "elo": 760.1646114911487,
+      "ci_low": 605.6157782194012,
+      "ci_high": 914.7134447628961,
+      "games": 48,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo1200-100ms",
+      "elo": 897.1046474995064,
+      "ci_low": 759.823268221111,
+      "ci_high": 1034.3860267779019,
+      "games": 48,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo1500-100ms",
+      "elo": 1265.7758859148078,
+      "ci_low": 1138.3923725864743,
+      "ci_high": 1393.1593992431413,
+      "games": 48,
+      "is_reference": false
+    },
+    {
+      "name": "Stockfish-Elo1320-100ms",
+      "elo": 1320.0,
+      "ci_low": null,
+      "ci_high": null,
+      "games": 48,
+      "is_reference": true
+    },
+    {
+      "name": "Stockfish-Elo1600-100ms",
+      "elo": 1608.8549590831715,
+      "ci_low": 1435.4600615533477,
+      "ci_high": 1782.2498566129952,
+      "games": 32,
+      "is_reference": false
+    }
+  ]
+}

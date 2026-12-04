@@ -1,0 +1,14 @@
+[package]
+name = "chess960"
+
+[toolchain]
+version = "0.26.0"
+
+# [scripts]
+# dev = "-f main"
+
+# Add a client generator, then generate its SDK:
+#   baml generate add python/pydantic2
+#   baml generate
+#
+# Run `baml generate add --help` to see every supported output type.

@@ -1,0 +1,289 @@
+[
+  {
+    "position_id": 0,
+    "back_rank": "BBQNNRKR",
+    "start_fen": "bbqnnrkr/pppppppp/8/8/8/8/PPPPPPPP/BBQNNRKR w HFhf - 0 1",
+    "is_control": false,
+    "games_played": 42
+  },
+  {
+    "position_id": 21,
+    "back_rank": "NQBBNRKR",
+    "start_fen": "nqbbnrkr/pppppppp/8/8/8/8/PPPPPPPP/NQBBNRKR w HFhf - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 42,
+    "back_rank": "NNQRBBKR",
+    "start_fen": "nnqrbbkr/pppppppp/8/8/8/8/PPPPPPPP/NNQRBBKR w HDhd - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 63,
+    "back_rank": "NNRQKRBB",
+    "start_fen": "nnrqkrbb/pppppppp/8/8/8/8/PPPPPPPP/NNRQKRBB w FCfc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 141,
+    "back_rank": "NRQBNKBR",
+    "start_fen": "nrqbnkbr/pppppppp/8/8/8/8/PPPPPPPP/NRQBNKBR w HBhb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 146,
+    "back_rank": "BNRNQBKR",
+    "start_fen": "bnrnqbkr/pppppppp/8/8/8/8/PPPPPPPP/BNRNQBKR w HChc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 167,
+    "back_rank": "NRBNKQRB",
+    "start_fen": "nrbnkqrb/pppppppp/8/8/8/8/PPPPPPPP/NRBNKQRB w GBgb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 184,
+    "back_rank": "NBRNBKRQ",
+    "start_fen": "nbrnbkrq/pppppppp/8/8/8/8/PPPPPPPP/NBRNBKRQ w GCgc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 266,
+    "back_rank": "NRKNBBQR",
+    "start_fen": "nrknbbqr/pppppppp/8/8/8/8/PPPPPPPP/NRKNBBQR w HBhb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 287,
+    "back_rank": "NRKNRQBB",
+    "start_fen": "nrknrqbb/pppppppp/8/8/8/8/PPPPPPPP/NRKNRQBB w EBeb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 192,
+    "back_rank": "BBQNRKNR",
+    "start_fen": "bbqnrknr/pppppppp/8/8/8/8/PPPPPPPP/BBQNRKNR w HEhe - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 213,
+    "back_rank": "NQBBRKNR",
+    "start_fen": "nqbbrknr/pppppppp/8/8/8/8/PPPPPPPP/NQBBRKNR w HEhe - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 295,
+    "back_rank": "QNBRKRNB",
+    "start_fen": "qnbrkrnb/pppppppp/8/8/8/8/PPPPPPPP/QNBRKRNB w FDfd - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 312,
+    "back_rank": "NBQRBKRN",
+    "start_fen": "nbqrbkrn/pppppppp/8/8/8/8/PPPPPPPP/NBQRBKRN w GDgd - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 333,
+    "back_rank": "NRQBKRBN",
+    "start_fen": "nrqbkrbn/pppppppp/8/8/8/8/PPPPPPPP/NRQBKRBN w FBfb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 338,
+    "back_rank": "BNRKQBRN",
+    "start_fen": "bnrkqbrn/pppppppp/8/8/8/8/PPPPPPPP/BNRKQBRN w GCgc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 416,
+    "back_rank": "BBRNQNKR",
+    "start_fen": "bbrnqnkr/pppppppp/8/8/8/8/PPPPPPPP/BBRNQNKR w HChc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 437,
+    "back_rank": "RNBBNQKR",
+    "start_fen": "rnbbnqkr/pppppppp/8/8/8/8/PPPPPPPP/RNBBNQKR w HAha - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 458,
+    "back_rank": "RNNKBBQR",
+    "start_fen": "rnnkbbqr/pppppppp/8/8/8/8/PPPPPPPP/RNNKBBQR w HAha - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 479,
+    "back_rank": "RNNKRQBB",
+    "start_fen": "rnnkrqbb/pppppppp/8/8/8/8/PPPPPPPP/RNNKRQBB w EAea - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 557,
+    "back_rank": "RNKBNQBR",
+    "start_fen": "rnkbnqbr/pppppppp/8/8/8/8/PPPPPPPP/RNKBNQBR w HAha - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 562,
+    "back_rank": "BRNKNBRQ",
+    "start_fen": "brnknbrq/pppppppp/8/8/8/8/PPPPPPPP/BRNKNBRQ w GBgb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 487,
+    "back_rank": "QRBNKNRB",
+    "start_fen": "qrbnknrb/pppppppp/8/8/8/8/PPPPPPPP/QRBNKNRB w GBgb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 504,
+    "back_rank": "RBQNBKNR",
+    "start_fen": "rbqnbknr/pppppppp/8/8/8/8/PPPPPPPP/RBQNBKNR w HAha - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 586,
+    "back_rank": "QRNKBBRN",
+    "start_fen": "qrnkbbrn/pppppppp/8/8/8/8/PPPPPPPP/QRNKBBRN w GBgb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 607,
+    "back_rank": "RQNKRNBB",
+    "start_fen": "rqnkrnbb/pppppppp/8/8/8/8/PPPPPPPP/RQNKRNBB w EAea - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 608,
+    "back_rank": "BBRNQKRN",
+    "start_fen": "bbrnqkrn/pppppppp/8/8/8/8/PPPPPPPP/BBRNQKRN w GCgc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 629,
+    "back_rank": "RNBBKQRN",
+    "start_fen": "rnbbkqrn/pppppppp/8/8/8/8/PPPPPPPP/RNBBKQRN w GAga - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 711,
+    "back_rank": "RKBQNNRB",
+    "start_fen": "rkbqnnrb/pppppppp/8/8/8/8/PPPPPPPP/RKBQNNRB w GAga - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 728,
+    "back_rank": "RBKNBQNR",
+    "start_fen": "rbknbqnr/pppppppp/8/8/8/8/PPPPPPPP/RBKNBQNR w HAha - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 749,
+    "back_rank": "RKNBNQBR",
+    "start_fen": "rknbnqbr/pppppppp/8/8/8/8/PPPPPPPP/RKNBNQBR w HAha - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 754,
+    "back_rank": "BRKNNBRQ",
+    "start_fen": "brknnbrq/pppppppp/8/8/8/8/PPPPPPPP/BRKNNBRQ w GBgb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 832,
+    "back_rank": "BBRKNRQN",
+    "start_fen": "bbrknrqn/pppppppp/8/8/8/8/PPPPPPPP/BBRKNRQN w FCfc - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 853,
+    "back_rank": "RKBBNRNQ",
+    "start_fen": "rkbbnrnq/pppppppp/8/8/8/8/PPPPPPPP/RKBBNRNQ w FAfa - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 778,
+    "back_rank": "QRKNBBRN",
+    "start_fen": "qrknbbrn/pppppppp/8/8/8/8/PPPPPPPP/QRKNBBRN w GBgb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 799,
+    "back_rank": "RQKNRNBB",
+    "start_fen": "rqknrnbb/pppppppp/8/8/8/8/PPPPPPPP/RQKNRNBB w EAea - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 877,
+    "back_rank": "QRKBRNBN",
+    "start_fen": "qrkbrnbn/pppppppp/8/8/8/8/PPPPPPPP/QRKBRNBN w EBeb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 882,
+    "back_rank": "BRQKRBNN",
+    "start_fen": "brqkrbnn/pppppppp/8/8/8/8/PPPPPPPP/BRQKRBNN w EBeb - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 903,
+    "back_rank": "RKBQRNNB",
+    "start_fen": "rkbqrnnb/pppppppp/8/8/8/8/PPPPPPPP/RKBQRNNB w EAea - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 920,
+    "back_rank": "RBKRBQNN",
+    "start_fen": "rbkrbqnn/pppppppp/8/8/8/8/PPPPPPPP/RBKRBQNN w DAda - 0 1",
+    "is_control": false,
+    "games_played": 0
+  },
+  {
+    "position_id": 518,
+    "back_rank": "RNBQKBNR",
+    "start_fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w HAha - 0 1",
+    "is_control": true,
+    "games_played": 49
+  }
+]
