@@ -1000,38 +1000,38 @@
       </div>
       <div class="unrated-note" id="unrated-note"></div>
       <div class="table-caption">
-        <span>Click any model row to expand opponent splits, castling accuracy, and protocol diagnostics.</span>
-        <span>95% Fisher CI · Anchored to Stockfish-960 = 1320</span>
+        <span>Click any model row to expand opponent splits, castling accuracy, and forfeit-excluded Elo.</span>
+        <span>95% full-Hessian CI (incl. anchor SE) · Relative Chess960 scale (#518 excluded)</span>
       </div>
     </section>
 
     <!-- BAND 2: CONTROLLED THINKING-EFFORT LIFT -->
     <section class="band" id="thinking-lift">
       <div class="band-head">
-        <p class="kicker">Controlled Reasoning Ablation</p>
-        <h2 id="thinking-headline">Turning on reasoning adds +212 to +334 Elo on the same model</h2>
+        <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
+        <h2 id="thinking-headline">Elevated reasoning effort trends higher in Chess960 Elo</h2>
         <p>
-          Two model families were evaluated at low/standard vs. elevated reasoning effort under identical Chess960 positions and protocol rules. Both show dramatic rating gains alongside sharp drops in illegal moves.
+          Two model families were evaluated at lower vs. higher reasoning settings under the same protocol. Point estimates rise with effort while illegal-move mistakes fall, though 95% confidence intervals still overlap at current sample sizes.
         </p>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
       <p class="viz-footnote">
-        Shared Elo axis with calibrated engine reference hairlines. Hollow circles mark base/low reasoning; solid vermilion circles mark elevated thinking effort.
+        Shared relative Chess960 Elo axis with calibrated engine reference hairlines. Hollow circles mark base/low reasoning; solid vermilion circles mark elevated thinking effort.
       </p>
     </section>
 
     <!-- BAND 3: COST VS. CHESS960 ELO PARETO FRONTIER -->
     <section class="band" id="cost-frontier">
       <div class="band-head">
-        <p class="kicker">Economic Frontier</p>
-        <h2 id="cost-headline">API spend does not buy Chess960 skill</h2>
+        <p class="kicker">Cost vs. Strength</p>
+        <h2 id="cost-headline">Estimated API cost vs. relative Chess960 Elo</h2>
         <p>
-          Normalized public API cost per game (single LLM side, logarithmic scale) plotted against calibrated Chess960 Elo. The vermilion step traces the non-dominated Pareto frontier; dashed arrows connect controlled thinking-effort pairs.
+          Estimated public API cost per game (single LLM side, logarithmic scale, using approximate per-token list rates) plotted against relative Chess960 Elo. The vermilion step marks the empirical non-dominated frontier; dashed lines connect same-family effort pairs.
         </p>
       </div>
       <div class="viz-stage" id="chart-cost-elo"></div>
       <p class="viz-footnote">
-        Costs use standard public API per-token rates normalized to the clean ~420-token benchmark opening prompt baseline.
+        Costs are approximate estimates from normalized benchmark prompt tokens and public per-token rates; exact billing varies by provider and prompt caching.
       </p>
     </section>
 
@@ -1068,9 +1068,9 @@
           </p>
         </div>
         <div class="method-col">
-          <h3>Anchored Bradley-Terry Elo</h3>
+          <h3>Relative Chess960 Elo (Davidson-BT)</h3>
           <p id="method-elo">
-            Ratings are fitted jointly via maximum-likelihood Bradley-Terry across all benchmark games and 176 local engine-calibration games, pinned to <code>Stockfish-Elo1320 = 1320</code> (CCRL reference). Standard-chess <code>#518</code> memorization control is reported only for matched-opponent slates (e.g. GLM 5.3 Flash high: +25.0pp on <code>#518</code> vs. 960).
+            Ratings are fitted via joint Davidson-Bradley-Terry MLE (modeling draws and White color advantage) over Chess960 games only (<code>#518</code> excluded), pinned to <code>Stockfish-Elo1320 = 1320</code> as an internal relative scale. 95% CIs invert the full Hessian and propagate anchor calibration uncertainty from 176 engine games.
           </p>
         </div>
       </div>
@@ -1457,7 +1457,8 @@
             ]),
             el("div", { class: "drawer-group" }, [
               el("h4", {}, "Rating & Compute"),
-              el("div", { class: "drawer-item" }, [el("span", {}, "95% Fisher CI"), el("span", {}, ciText)]),
+              el("div", { class: "drawer-item" }, [el("span", {}, "95% Full-Hessian CI"), el("span", {}, ciText)]),
+              el("div", { class: "drawer-item" }, [el("span", {}, "Elo (excl. forfeits)"), el("span", {}, r.elo_no_forfeits != null ? fmtNum(r.elo_no_forfeits, 0) : "—")]),
               el("div", { class: "drawer-item" }, [el("span", {}, "Tokens / game"), el("span", {}, `${fmtTok(r.avg_tokens_per_game)} (${fmtNum(r.turns_per_ply, 2)} t/ply)`)]),
               el("div", { class: "drawer-item" }, [el("span", {}, "Est. cost / game"), el("span", {}, `${fmtUsd(r.avg_cost_usd_per_game, 4)} (${fmtUsd(r.total_cost_usd, 2)} total)`)]),
             ]),
@@ -1520,8 +1521,8 @@
       const maxD = Math.max(...deltas);
       document.getElementById("thinking-headline").textContent =
         pairs.length > 1
-          ? `Turning on reasoning adds +${minD} to +${maxD} Elo on the same model`
-          : `Turning on reasoning adds +${maxD} Elo on the same model`;
+          ? `Higher reasoning effort trends +${minD} to +${maxD} Elo higher (preliminary)`
+          : `Higher reasoning effort trends +${maxD} Elo higher (preliminary)`;
 
       const W = 832;
       const padL = 148;

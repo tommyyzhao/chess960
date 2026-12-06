@@ -5,6 +5,7 @@
 
 const RESULTS_DIR = "results";
 const GAMES_DIR = "results/games";
+const GAMES_V3_DIR = "results/games_v3";
 
 // Produce a safe, flat, collision-resistant filename component for arbitrary
 // model slugs (which may contain "/", ":", "(", ")", spaces, or "..").
@@ -26,13 +27,19 @@ function game_file_name(position_id: int, white_name: string, black_name: string
     `game_${position_id}_${sanitize_name(white_name)}_vs_${sanitize_name(black_name)}.json`
 }
 
-function game_file_path(position_id: int, white_name: string, black_name: string) -> string
-    throws never
-{
-    `${GAMES_DIR}/${game_file_name(position_id, white_name, black_name)}`
+function game_file_path(
+    position_id: int,
+    white_name: string,
+    black_name: string,
+    games_dir: string = GAMES_DIR,
+) -> string throws never {
+    `${games_dir}/${game_file_name(position_id, white_name, black_name)}`
 }
 
-function try_load_cached(path: string) -> root.game.GameLog? throws never {
+function try_load_cached(
+    path: string,
+    expected_schema: int = root.game.GAME_LOG_SCHEMA_VERSION,
+) -> root.game.GameLog? throws never {
     let exists = baml.fs.exists(path) catch (e) {
         baml.errors.Io => false,
     };
@@ -48,30 +55,37 @@ function try_load_cached(path: string) -> root.game.GameLog? throws never {
         baml.json.DecodeError => null,
     };
     if let g: root.game.GameLog = decoded {
-        if (g.schema_version == root.game.GAME_LOG_SCHEMA_VERSION) {
+        if (g.schema_version == expected_schema) {
             return g;
         }
     }
     null
 }
 
-// Play one game and save its JSON log atomically under results/games/, reusing
-// an existing v2 game log unless `force = true`.
+// Play one game and save its JSON log atomically under games_dir, reusing
+// an existing matching-schema game log unless `force = true`.
 function play_and_save(
     position_id: int,
     white: root.game.Player,
     black: root.game.Player,
     force: bool = false,
+    games_dir: string = GAMES_DIR,
+    schema_version: int = root.game.GAME_LOG_SCHEMA_VERSION,
 ) -> root.game.GameLog throws root.game.GameError {
-    let path = game_file_path(position_id, white.name(), black.name());
+    let path = game_file_path(
+        position_id,
+        white.name(),
+        black.name(),
+        games_dir = games_dir,
+    );
     if (!force) {
-        if let cached: root.game.GameLog = try_load_cached(path) {
+        if let cached: root.game.GameLog = try_load_cached(path, expected_schema = schema_version) {
             log.info(`resume hit: ${path}`);
             return cached;
         }
     }
-    let game_log = root.game.play_game(position_id, white, black);
-    baml.fs.mkdir(GAMES_DIR, baml.fs.MkdirOptions { recursive: true });
+    let game_log = root.game.play_game(position_id, white, black, schema_version = schema_version);
+    baml.fs.mkdir(games_dir, baml.fs.MkdirOptions { recursive: true });
     baml.fs.write_atomic(path, baml.json.stringify(game_log).to_utf8());
     game_log
 }
@@ -92,8 +106,20 @@ class _TaskErr {
 
 type _TaskOutcome = _TaskOk | _TaskErr;
 
-function run_one_task(t: _MatchTask, force: bool) -> _TaskOutcome throws never {
-    let res = play_and_save(t.position_id, t.white, t.black, force = force) catch_all (e) {
+function run_one_task(
+    t: _MatchTask,
+    force: bool,
+    games_dir: string = GAMES_DIR,
+    schema_version: int = root.game.GAME_LOG_SCHEMA_VERSION,
+) -> _TaskOutcome throws never {
+    let res = play_and_save(
+        t.position_id,
+        t.white,
+        t.black,
+        force = force,
+        games_dir = games_dir,
+        schema_version = schema_version,
+    ) catch_all (e) {
         _ => {
             return _TaskErr {
                 detail: `pos=${t.position_id} ${t.white.name()} vs ${t.black.name()}: ${e}`,
@@ -103,9 +129,13 @@ function run_one_task(t: _MatchTask, force: bool) -> _TaskOutcome throws never {
     _TaskOk { game_log: res }
 }
 
-function execute_tasks(tasks: _MatchTask[], concurrency: int, force: bool) -> root.game.GameLog[]
-    throws baml.errors.InvalidArgument
-{
+function execute_tasks(
+    tasks: _MatchTask[],
+    concurrency: int,
+    force: bool,
+    games_dir: string = GAMES_DIR,
+    schema_version: int = root.game.GAME_LOG_SCHEMA_VERSION,
+) -> root.game.GameLog[] throws baml.errors.InvalidArgument {
     if (concurrency < 1) {
         throw baml.errors.InvalidArgument {
             message: `concurrency must be >= 1, got ${concurrency}`,
@@ -114,7 +144,12 @@ function execute_tasks(tasks: _MatchTask[], concurrency: int, force: bool) -> ro
     let sem = baml.sync.Semaphore.new(concurrency);
     let outcomes: _TaskOutcome[] = await baml.future.all(tasks.map((t) -> {
         spawn with sem {
-            run_one_task(t, force)
+            run_one_task(
+                t,
+                force,
+                games_dir = games_dir,
+                schema_version = schema_version,
+            )
         }
     }));
     let logs: root.game.GameLog[] = [];
@@ -151,10 +186,7 @@ function run_llm_suite(
 ) -> ModelSummary throws baml.errors.InvalidArgument | baml.errors.ParseError {
     let positions = parse_positions_csv(positions_csv);
     let llm_client = root.agents.gateway_client(model);
-    let llm: root.game.Player = root.game.LlmPlayer {
-        model_name: model,
-        client: llm_client,
-    };
+    let llm: root.game.Player = root.game.LlmPlayer.v2(model, llm_client);
     let eng: root.game.Player = root.game.EnginePlayer.new(
         engine_level,
         movetime_ms = engine_movetime_ms,
@@ -199,14 +231,8 @@ function run_head_to_head(
     force: bool = false,
 ) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
     let positions = parse_positions_csv(positions_csv);
-    let pa: root.game.Player = root.game.LlmPlayer {
-        model_name: model_a,
-        client: root.agents.gateway_client(model_a),
-    };
-    let pb: root.game.Player = root.game.LlmPlayer {
-        model_name: model_b,
-        client: root.agents.gateway_client(model_b),
-    };
+    let pa: root.game.Player = root.game.LlmPlayer.v2(model_a, root.agents.gateway_client(model_a));
+    let pb: root.game.Player = root.game.LlmPlayer.v2(model_b, root.agents.gateway_client(model_b));
     let tasks: _MatchTask[] = [];
     for (let pos in positions) {
         tasks.push(_MatchTask {
@@ -259,10 +285,7 @@ function run_arena(
     }
 
     let llm_players: root.game.Player[] = model_names.map((m) -> {
-        root.game.LlmPlayer {
-            model_name: m,
-            client: root.agents.gateway_client(m),
-        }
+        root.game.LlmPlayer.v2(m, root.agents.gateway_client(m))
     });
 
     let tasks: _MatchTask[] = [];
@@ -412,14 +435,17 @@ function nearest_fsf_uci_elo(target_elo: float, calibrated: map<string, float>) 
     best_uci
 }
 
-function load_existing_arena_logs() -> root.game.GameLog[] throws never {
-    let exists = baml.fs.exists(GAMES_DIR) catch (e) {
+function load_existing_arena_logs(
+    games_dir: string = GAMES_DIR,
+    expected_schema: int = root.game.GAME_LOG_SCHEMA_VERSION,
+) -> root.game.GameLog[] throws never {
+    let exists = baml.fs.exists(games_dir) catch (e) {
         baml.errors.Io => false,
     };
     if (!exists) {
         return [];
     }
-    let entries = baml.fs.read_dir(GAMES_DIR) catch (e) {
+    let entries = baml.fs.read_dir(games_dir) catch (e) {
         baml.errors.Io => return [],
     };
     let logs: root.game.GameLog[] = [];
@@ -427,7 +453,10 @@ function load_existing_arena_logs() -> root.game.GameLog[] throws never {
         if (!entry.name.ends_with(".json")) {
             continue;
         }
-        if let g: root.game.GameLog = try_load_cached(`${GAMES_DIR}/${entry.name}`) {
+        if let g: root.game.GameLog = try_load_cached(
+            `${games_dir}/${entry.name}`,
+            expected_schema = expected_schema,
+        ) {
             logs.push(g);
         }
     }
@@ -435,11 +464,9 @@ function load_existing_arena_logs() -> root.game.GameLog[] throws never {
 }
 
 // LLM-vs-LLM-first Swiss tournament with sparse calibrated bot anchoring.
-// - Each model gets at most `min_anchor_games` (default 2 = 1 paired W+B match)
-//   against the calibrated Fairy-Stockfish rung nearest its current Elo, and
-//   0 additional bot games once already anchored.
-// - All remaining games are paired White+Black Swiss peer matches between LLMs,
-//   so ~80-100% of tokens directly rate two LLMs per game.
+// Set `protocol = "v3"` (default on `run_swiss_v3`) to run the zero-tool
+// bordered-Unicode-board harness into results/games_v3/ (schema_version = 3)
+// without mixing into the published v2 dataset in results/games/.
 function run_swiss(
     models_csv: string,
     rounds: int = 3,
@@ -447,12 +474,21 @@ function run_swiss(
     min_anchor_games: int = 2,
     concurrency: int = 4,
     force: bool = false,
+    protocol: string = "v2",
+    anchor_nodes: int? = null,
 ) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
     if (rounds < 1) {
         throw baml.errors.InvalidArgument {
             message: `rounds must be >= 1, got ${rounds}`,
         };
     }
+    let use_v3 = protocol == "v3";
+    let target_dir = if (use_v3) { GAMES_V3_DIR } else { GAMES_DIR };
+    let target_schema = if (use_v3) {
+        root.game.PROTOCOL_V3_SCHEMA_VERSION
+    } else {
+        root.game.GAME_LOG_SCHEMA_VERSION
+    };
     let positions = parse_positions_csv(positions_csv);
     let model_names = models_csv
         .split(",")
@@ -464,7 +500,8 @@ function run_swiss(
         };
     }
 
-    let existing = load_existing_arena_logs();
+    let existing =
+        load_existing_arena_logs(games_dir = target_dir, expected_schema = target_schema);
     let calibrated = load_calibrated_anchors();
     let current_elos = fit_all_llm_elos(existing);
 
@@ -481,37 +518,55 @@ function run_swiss(
 
     let players_by_name: map<string, root.game.Player> = {};
     for (let m in model_names) {
-        players_by_name.set(m, root.game.LlmPlayer {
-            model_name: m,
-            client: root.agents.gateway_client(m),
-        });
+        let p: root.game.Player = if (use_v3) {
+            root.game.LlmPlayer.v3(m, root.agents.gateway_client(m))
+        } else {
+            root.game.LlmPlayer.v2(m, root.agents.gateway_client(m))
+        };
+        players_by_name.set(m, p);
     }
 
     let tasks: _MatchTask[] = [];
-    let anchor_pos = positions.at(0) ?? 0;
+    // Use Chess960 positions only (exclude #518 control) and always schedule
+    // paired W+B anchor games rotated across positions (never all on pos[0]).
+    let c960_positions = positions.filter((p) -> { p != 518 });
+    let anchor_pool = if (c960_positions.length() > 0) {
+        c960_positions
+    } else {
+        positions
+    };
+    let anchor_mt = if (anchor_nodes != null) { 0 } else { 100 };
 
-    // 1. Sparse bot anchor top-up (only for models below `min_anchor_games`).
+    // 1. Sparse paired W+B bot anchor top-up (only for models below `min_anchor_games`).
+    let m_idx = 0;
     for (let m in model_names) {
         let have = anchor_counts.get(m) ?? 0;
-        if (have < min_anchor_games) {
-            let est_elo = current_elos.get(m)?.elo ?? 305.0;
+        let pair_idx = 0;
+        while (have < min_anchor_games) {
+            let est_elo = current_elos.get(m)?.elo ?? 500.0;
             let uci_elo = nearest_fsf_uci_elo(est_elo, calibrated);
-            let eng: root.game.Player = root.game.EnginePlayer.fairy(uci_elo, movetime_ms = 100);
+            let eng: root.game.Player = root.game.EnginePlayer.fairy(
+                uci_elo,
+                movetime_ms = anchor_mt,
+                nodes = anchor_nodes,
+            );
+            let pos = anchor_pool.at((m_idx + pair_idx) % anchor_pool.length()) ?? 0;
             if let llm: root.game.Player = players_by_name.get(m) {
                 tasks.push(_MatchTask {
-                    position_id: anchor_pos,
+                    position_id: pos,
                     white: llm,
                     black: eng,
                 });
-                if (have + 1 < min_anchor_games) {
-                    tasks.push(_MatchTask {
-                        position_id: anchor_pos,
-                        white: eng,
-                        black: llm,
-                    });
-                }
+                tasks.push(_MatchTask {
+                    position_id: pos,
+                    white: eng,
+                    black: llm,
+                });
             }
+            have += 2;
+            pair_idx += 1;
         }
+        m_idx += 1;
     }
     let anchor_tasks = tasks.length();
 
@@ -547,8 +602,72 @@ function run_swiss(
     }
 
     let llm_tasks = tasks.length() - anchor_tasks;
-    let logs = execute_tasks(tasks, concurrency, force);
-    `swiss finished: ${logs.length()}/${tasks.length()} games completed (${llm_tasks} LLM-vs-LLM, ${anchor_tasks} sparse anchor top-up across ${rounds} rounds)`
+    let logs = execute_tasks(
+        tasks,
+        concurrency,
+        force,
+        games_dir = target_dir,
+        schema_version = target_schema,
+    );
+    `swiss (${protocol}) finished: ${logs.length()}/${tasks.length()} games completed (${llm_tasks} LLM-vs-LLM, ${anchor_tasks} sparse anchor top-up across ${rounds} rounds) in ${target_dir}/`
+}
+
+// Convenience entrypoint for Protocol v3 (zero-tool bordered Unicode board + legal moves).
+// Uses fixed-node deterministic anchors (`anchor_nodes = 10000`) by default.
+function run_swiss_v3(
+    models_csv: string,
+    rounds: int = 3,
+    positions_csv: string = "0,194,291,388",
+    min_anchor_games: int = 2,
+    concurrency: int = 4,
+    force: bool = false,
+    anchor_nodes: int? = DEFAULT_ANCHOR_NODES,
+) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
+    run_swiss(
+        models_csv,
+        rounds = rounds,
+        positions_csv = positions_csv,
+        min_anchor_games = min_anchor_games,
+        concurrency = concurrency,
+        force = force,
+        protocol = "v3",
+        anchor_nodes = anchor_nodes,
+    )
+}
+
+// Summarize all Protocol v3 games in results/games_v3/ using the calibrated Chess960 anchor ladder.
+function summarize_v3() -> ModelSummary[] throws never {
+    let logs = load_existing_arena_logs(
+        games_dir = GAMES_V3_DIR,
+        expected_schema = root.game.PROTOCOL_V3_SCHEMA_VERSION,
+    );
+    let elos = fit_all_llm_elos(logs);
+    let elos_nf = fit_all_llm_elos(logs, exclude_forfeits = true);
+    let seen: map<string, bool> = {};
+    let names: string[] = [];
+    for (let g in logs) {
+        if (g.white_kind == "llm" && !(seen.get(g.white_name) ?? false)) {
+            seen.set(g.white_name, true);
+            names.push(g.white_name);
+        }
+        if (g.black_kind == "llm" && !(seen.get(g.black_name) ?? false)) {
+            seen.set(g.black_name, true);
+            names.push(g.black_name);
+        }
+    }
+    names.sort_by_key((n) -> {
+        let e = elos.get(n)?.elo ?? -9999.0;
+        0.0 - e
+    });
+    names.map((n) -> {
+        summarize(
+            n,
+            "llm",
+            logs,
+            elo_override = elos.get(n),
+            elo_no_forfeits_override = elos_nf.get(n)?.elo,
+        )
+    })
 }
 
 test "swiss_pair_round avoids rematches across consecutive rounds" {

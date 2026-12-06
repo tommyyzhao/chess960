@@ -3,12 +3,14 @@
 // GameLog v2 schema.
 
 const GAME_LOG_SCHEMA_VERSION = 2;
+const PROTOCOL_V3_SCHEMA_VERSION = 3;
 const MAX_MOVES = 100;
 const MAX_DIALOG_TURNS = 10;
 const MAX_MISTAKES = 3;
 // Our clean ply-1 opening prompt is ~420 tokens. Warn if an endpoint or proxy
 // injects extra hidden system-prompt tokens on top of the benchmark prompt.
 const PROMPT_BLOAT_WARN_TOKENS = 1000;
+const PROMPT_BLOAT_WARN_TOKENS_V3 = 1800;
 // Backoff schedule (seconds) for transient upstream 503/429/timeout bursts.
 const TRANSIENT_BACKOFF_SECS: int[] = [5, 18, 35, 60];
 
@@ -22,6 +24,11 @@ class DialogStep {
     output_tokens: int,
     reasoning_tokens: int,
     latency_ms: int,
+    plan: string?,
+    raw_output: string?,
+    finish_reason: string?,
+    cached_input_tokens: int?,
+    resolved_model: string?,
 }
 
 class MoveChosen {
@@ -246,9 +253,33 @@ class EnginePlayer {
     }
 }
 
+type LlmProtocol = "v2_3tool" | "v3_direct" | "v3_direct_cot";
+
 class LlmPlayer {
     model_name: string,
     client: ai.Client,
+    protocol: LlmProtocol,
+
+    function v2(model_name: string, llm_client: ai.Client) -> Self {
+        LlmPlayer {
+            model_name: model_name,
+            client: llm_client,
+            protocol: "v2_3tool",
+        }
+    }
+
+    function v3(model_name: string, llm_client: ai.Client) -> Self {
+        let proto: LlmProtocol = if (root.agents.model_uses_cot(model_name)) {
+            "v3_direct_cot"
+        } else {
+            "v3_direct"
+        };
+        LlmPlayer {
+            model_name: model_name,
+            client: llm_client,
+            protocol: proto,
+        }
+    }
 
     implements Player {
         function name(self) -> string {
@@ -260,7 +291,11 @@ class LlmPlayer {
         }
 
         function choose_move(self, bridge: ChessBridge, ctx: MoveContext) -> MoveOutcome {
-            llm_choose_move(bridge, ctx, self.client)
+            match (self.protocol) {
+                "v2_3tool" => llm_choose_move(bridge, ctx, self.client),
+                "v3_direct" => llm_choose_move_v3(bridge, ctx, self.client, with_plan = false),
+                "v3_direct_cot" => llm_choose_move_v3(bridge, ctx, self.client, with_plan = true),
+            }
         }
     }
 }
@@ -365,27 +400,99 @@ class GameLog {
     pgn: string,
     python_chess_version: string,
     stockfish_name: string,
+    white_protocol: LlmProtocol?,
+    black_protocol: LlmProtocol?,
+    temperature: float?,
+    max_tokens: int?,
 }
 
 class _TurnUsage {
     input_tokens: int,
     output_tokens: int,
     reasoning_tokens: int,
+    cached_input_tokens: int?,
+}
+
+class _EventCapture {
+    input_tokens: int,
+    output_tokens: int,
+    reasoning_tokens: int,
+    cached_input_tokens: int?,
+    raw_output: string?,
+    resolved_model: string?,
+
+    function empty() -> Self {
+        _EventCapture {
+            input_tokens: 0,
+            output_tokens: 0,
+            reasoning_tokens: 0,
+            cached_input_tokens: null,
+            raw_output: null,
+            resolved_model: null,
+        }
+    }
+
+    function on_event(self, ev: ai.events.Event) -> void throws never {
+        match (ev) {
+            let call: ai.events.ModelCall => {
+                if let m: string = call.resolved_model.model {
+                    self.resolved_model = m;
+                }
+                if let u: ai.events.Usage = call.usage {
+                    self.input_tokens += u.input_tokens ?? 0;
+                    self.output_tokens += u.output_tokens ?? 0;
+                    self.reasoning_tokens += u.reasoning_tokens ?? 0;
+                    if let c: int = u.cached_input_tokens {
+                        self.cached_input_tokens = (self.cached_input_tokens ?? 0) + c;
+                    }
+                }
+            },
+            let msg: ai.events.AssistantMessage => {
+                let parts: string[] = [];
+                for (let blk in msg.content) {
+                    match (blk) {
+                        let t: ai.content.Text => {
+                            parts.push(t.text);
+                        },
+                        _ => {},
+                    }
+                }
+                if (parts.length() > 0) {
+                    self.raw_output = parts.join("");
+                }
+            },
+            _ => {},
+        }
+    }
+
+    function to_usage(self) -> _TurnUsage throws never {
+        _TurnUsage {
+            input_tokens: self.input_tokens,
+            output_tokens: self.output_tokens,
+            reasoning_tokens: self.reasoning_tokens,
+            cached_input_tokens: self.cached_input_tokens,
+        }
+    }
 }
 
 function sum_usage(entries: ai.events.ModelUsage[]) -> _TurnUsage {
     let inp = 0;
     let out = 0;
     let rsn = 0;
+    let cached: int? = null;
     for (let entry in entries) {
         inp += entry.usage.input_tokens ?? 0;
         out += entry.usage.output_tokens ?? 0;
         rsn += entry.usage.reasoning_tokens ?? 0;
+        if let c: int = entry.usage.cached_input_tokens {
+            cached = (cached ?? 0) + c;
+        }
     }
     _TurnUsage {
         input_tokens: inp,
         output_tokens: out,
         reasoning_tokens: rsn,
+        cached_input_tokens: cached,
     }
 }
 
@@ -428,11 +535,17 @@ class _ParsedTurn {
     action: root.agents.DialogAction,
     usage: _TurnUsage,
     latency_ms: int,
+    raw_output: string?,
+    resolved_model: string?,
 }
 
 class _ModelOutputError {
     detail: string,
     latency_ms: int,
+    usage: _TurnUsage,
+    raw_output: string?,
+    finish_reason: string?,
+    resolved_model: string?,
 }
 
 type _TurnCall = _ParsedTurn | _ModelOutputError;
@@ -449,7 +562,8 @@ function is_non_retryable_body(body: string?) -> bool throws never {
 
 // Calls the LLM once via ai.Agent (schema_attempts = 1 so every bad output
 // counts transparently as one mistake). Only model output errors (ParseFailed,
-// Refused, FinishReasonError) are caught as dialog mistakes. Transient 503/429/
+// Refused, FinishReasonError) are caught as dialog mistakes — preserving actual
+// token usage, raw output, and stop reason via `on_event`. Transient 503/429/
 // timeout errors back off cleanly; hard billing/auth/4xx errors propagate
 // immediately without saving bogus losses.
 function invoke_dialog_turn(
@@ -468,24 +582,44 @@ function invoke_dialog_turn(
     let attempt = 0;
     while (true) {
         let started = baml.time.Instant.now();
-        let agent = ai.Agent.new(client = llm_client, schema_attempts = 1);
+        let cap = _EventCapture.empty();
+        let agent = ai.Agent.new(
+            client = llm_client,
+            schema_attempts = 1,
+            on_event = (ev: ai.events.Event) -> {
+                cap.on_event(ev);
+                null
+            },
+        );
         let res = agent.run(root.agents.DialogTurn@spec(transcript)) catch (e) {
             let pf: ai.errors.ParseFailed => {
                 return _ModelOutputError {
                     detail: pf.message ?? "output did not match any valid action schema",
                     latency_ms: elapsed_ms(started),
+                    usage: cap.to_usage(),
+                    raw_output: pf.raw_output,
+                    finish_reason: "parse_failed",
+                    resolved_model: cap.resolved_model,
                 };
             },
             let ref: ai.errors.Refused => {
                 return _ModelOutputError {
                     detail: `model refused: ${ref.reason ?? "unknown"}`,
                     latency_ms: elapsed_ms(started),
+                    usage: cap.to_usage(),
+                    raw_output: cap.raw_output,
+                    finish_reason: "refused",
+                    resolved_model: cap.resolved_model,
                 };
             },
             let fr: ai.errors.FinishReasonError => {
                 return _ModelOutputError {
                     detail: `truncated/stopped output: ${fr.finish_reason}`,
                     latency_ms: elapsed_ms(started),
+                    usage: cap.to_usage(),
+                    raw_output: fr.raw_output,
+                    finish_reason: `${fr.finish_reason}`,
+                    resolved_model: cap.resolved_model,
                 };
             },
             let nf: ai.errors.NetworkFailure => {
@@ -535,6 +669,8 @@ function invoke_dialog_turn(
             action: res.value,
             usage: sum_usage(res.usage),
             latency_ms: elapsed_ms(started),
+            raw_output: cap.raw_output,
+            resolved_model: cap.resolved_model,
         };
     }
 }
@@ -574,6 +710,10 @@ class _DialogState {
         diag: CastlingDiagnostic?,
         usage: _TurnUsage,
         ms: int,
+        plan: string? = null,
+        raw_output: string? = null,
+        finish_reason: string? = null,
+        resolved_model: string? = null,
     ) -> void {
         self.input_tokens += usage.input_tokens;
         self.output_tokens += usage.output_tokens;
@@ -592,6 +732,11 @@ class _DialogState {
             output_tokens: usage.output_tokens,
             reasoning_tokens: usage.reasoning_tokens,
             latency_ms: ms,
+            plan: plan,
+            raw_output: raw_output,
+            finish_reason: finish_reason,
+            cached_input_tokens: usage.cached_input_tokens,
+            resolved_model: resolved_model,
         });
     }
 
@@ -640,18 +785,23 @@ function llm_choose_move(
         .moves.map((m) -> { m.uci });
     let transcript = initial_transcript(ctx);
     let st = _DialogState.empty();
-    let zero_usage = _TurnUsage {
-        input_tokens: 0,
-        output_tokens: 0,
-        reasoning_tokens: 0,
-    };
 
     while (st.turns < MAX_DIALOG_TURNS) {
         st.turns += 1;
         match (invoke_dialog_turn(transcript, llm_client, backoff_secs = backoff_secs)) {
             let bad: _ModelOutputError => {
                 st.mistakes += 1;
-                st.record("parse_error", null, false, null, zero_usage, bad.latency_ms);
+                st.record(
+                    "parse_error",
+                    null,
+                    false,
+                    null,
+                    bad.usage,
+                    bad.latency_ms,
+                    raw_output = bad.raw_output,
+                    finish_reason = bad.finish_reason,
+                    resolved_model = bad.resolved_model,
+                );
                 transcript = `${transcript}\nTurn ${st.turns}: Invalid response format (${bad.detail}). Reply with valid JSON for get_current_board, get_legal_moves, or make_move.`;
                 if (st.mistakes >= MAX_MISTAKES) {
                     return st.to_failed("too_many_wrong_actions");
@@ -670,7 +820,8 @@ function llm_choose_move(
                 match (ok.action) {
                     root.agents.GetCurrentBoard => {
                         st.boards += 1;
-                        let view = bridge.board_view(ctx.start_fen, moves = ctx.moves_uci);
+                        let view = bridge
+                            .board_view(ctx.start_fen, moves = ctx.moves_uci, borders = false);
                         st.record(
                             "get_current_board",
                             null,
@@ -678,18 +829,38 @@ function llm_choose_move(
                             null,
                             ok.usage,
                             ok.latency_ms,
+                            raw_output = ok.raw_output,
+                            resolved_model = ok.resolved_model,
                         );
                         transcript = `${transcript}\nTurn ${st.turns} [get_current_board]:\n${view.unicode}\nFEN: ${view.fen}`;
                     },
                     root.agents.GetLegalMoves => {
                         st.legals += 1;
-                        st.record("get_legal_moves", null, true, null, ok.usage, ok.latency_ms);
+                        st.record(
+                            "get_legal_moves",
+                            null,
+                            true,
+                            null,
+                            ok.usage,
+                            ok.latency_ms,
+                            raw_output = ok.raw_output,
+                            resolved_model = ok.resolved_model,
+                        );
                         transcript = `${transcript}\nTurn ${st.turns} [get_legal_moves]: ${legal_uci.join(", ")}`;
                     },
                     root.agents.MakeMove { uci: let raw_uci } => {
                         let uci = raw_uci.trim().to_lower_case();
                         if (legal_uci.includes(uci)) {
-                            st.record("make_move", uci, true, null, ok.usage, ok.latency_ms);
+                            st.record(
+                                "make_move",
+                                uci,
+                                true,
+                                null,
+                                ok.usage,
+                                ok.latency_ms,
+                                raw_output = ok.raw_output,
+                                resolved_model = ok.resolved_model,
+                            );
                             return st.to_chosen(uci);
                         }
                         st.mistakes += 1;
@@ -702,6 +873,8 @@ function llm_choose_move(
                             check.castling_diagnostic,
                             ok.usage,
                             ok.latency_ms,
+                            raw_output = ok.raw_output,
+                            resolved_model = ok.resolved_model,
                         );
                         transcript = `${transcript}\nTurn ${st.turns} [make_move "${raw_uci}"]: Illegal move. Try another move or call get_legal_moves.`;
                         if (st.mistakes >= MAX_MISTAKES) {
@@ -714,6 +887,348 @@ function llm_choose_move(
     }
 
     st.to_failed("max_turns")
+}
+
+function direct_board_prompt(
+    ctx: MoveContext,
+    unicode_board: string,
+    legal_uci: string[],
+) -> string {
+    let last_line = if (ctx.moves_san.length() > 0) {
+        let last_san = ctx.moves_san.at(ctx.moves_san.length() - 1) ?? "";
+        let last_uci = ctx.moves_uci.at(ctx.moves_uci.length() - 1) ?? "";
+        `Opponent's last move: ${last_san} (${last_uci})\n`
+    } else {
+        ""
+    };
+    `
+        Chess960 #${ctx.position_id} | Ply ${ctx.ply + 1} | Side to move: ${ctx.side}
+        ${unicode_board}
+        Shredder-FEN: ${ctx.current_fen}
+        ${last_line}Moves so far: ${format_move_history(ctx.moves_san)}
+        Legal moves (${legal_uci.length()}): ${legal_uci.join(", ")}
+        Choose the single strongest legal move.
+    `
+}
+
+class _ParsedDirectMove {
+    uci: string,
+    plan: string?,
+    usage: _TurnUsage,
+    latency_ms: int,
+    raw_output: string?,
+    resolved_model: string?,
+}
+
+type _DirectCall = _ParsedDirectMove | _ModelOutputError;
+
+function invoke_direct_move(
+    board_prompt: string,
+    llm_client: ai.Client,
+    with_plan: bool = false,
+    prev_attempt: string? = null,
+    retry_feedback: string? = null,
+    backoff_secs: int[] = TRANSIENT_BACKOFF_SECS,
+) -> _DirectCall
+    throws baml.errors.Io
+        | baml.errors.ParseError
+        | baml.errors.InvalidArgument
+        | baml.errors.Timeout
+        | baml.errors.UnknownError
+        | reflect.errors.CompilationError
+        | ai.errors.Failure
+{
+    let attempt = 0;
+    while (true) {
+        let started = baml.time.Instant.now();
+        let cap = _EventCapture.empty();
+        let agent = ai.Agent.new(
+            client = llm_client,
+            schema_attempts = 1,
+            on_event = (ev: ai.events.Event) -> {
+                cap.on_event(ev);
+                null
+            },
+        );
+        if (with_plan) {
+            let res = if (prev_attempt != null && retry_feedback != null) {
+                agent.run(
+                    root.agents
+                        .ChooseMoveWithPlanRetry@spec(board_prompt, prev_attempt, retry_feedback),
+                )
+            } else {
+                agent.run(root.agents.ChooseMoveWithPlan@spec(board_prompt))
+            } catch (e) {
+                let pf: ai.errors.ParseFailed => {
+                    return _ModelOutputError {
+                        detail: pf.message ?? "output did not match DirectMoveWithPlan schema",
+                        latency_ms: elapsed_ms(started),
+                        usage: cap.to_usage(),
+                        raw_output: pf.raw_output,
+                        finish_reason: "parse_failed",
+                        resolved_model: cap.resolved_model,
+                    };
+                },
+                let ref: ai.errors.Refused => {
+                    return _ModelOutputError {
+                        detail: `model refused: ${ref.reason ?? "unknown"}`,
+                        latency_ms: elapsed_ms(started),
+                        usage: cap.to_usage(),
+                        raw_output: cap.raw_output,
+                        finish_reason: "refused",
+                        resolved_model: cap.resolved_model,
+                    };
+                },
+                let fr: ai.errors.FinishReasonError => {
+                    return _ModelOutputError {
+                        detail: `truncated/stopped output: ${fr.finish_reason}`,
+                        latency_ms: elapsed_ms(started),
+                        usage: cap.to_usage(),
+                        raw_output: fr.raw_output,
+                        finish_reason: `${fr.finish_reason}`,
+                        resolved_model: cap.resolved_model,
+                    };
+                },
+                let nf: ai.errors.NetworkFailure => {
+                    if (attempt < backoff_secs.length() && !is_non_retryable_body(nf.raw_body)) {
+                        let wait_s = backoff_secs.at(attempt) ?? 15;
+                        log.warn(
+                            `transient network error (${nf.detail}); sleeping ${wait_s}s before retry`,
+                        );
+                        baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                        attempt += 1;
+                        continue;
+                    }
+                    throw nf;
+                },
+                let rl: ai.errors.RateLimited => {
+                    if (attempt < backoff_secs.length() && !is_non_retryable_body(rl.raw_body)) {
+                        let wait_s = backoff_secs.at(attempt) ?? 15;
+                        log.warn(`rate limited; sleeping ${wait_s}s before retry`);
+                        baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                        attempt += 1;
+                        continue;
+                    }
+                    throw rl;
+                },
+                let pe: ai.errors.ProviderError => {
+                    if (attempt < backoff_secs.length() && !is_non_retryable_body(pe.raw_body)) {
+                        let wait_s = backoff_secs.at(attempt) ?? 15;
+                        log.warn(`transient provider error; sleeping ${wait_s}s before retry`);
+                        baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                        attempt += 1;
+                        continue;
+                    }
+                    throw pe;
+                },
+                let to: baml.errors.Timeout => {
+                    if (attempt < backoff_secs.length()) {
+                        let wait_s = backoff_secs.at(attempt) ?? 15;
+                        log.warn(`request timed out; sleeping ${wait_s}s before retry`);
+                        baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                        attempt += 1;
+                        continue;
+                    }
+                    throw to;
+                },
+            };
+            return _ParsedDirectMove {
+                uci: res.value.uci,
+                plan: res.value.plan,
+                usage: sum_usage(res.usage),
+                latency_ms: elapsed_ms(started),
+                raw_output: cap.raw_output,
+                resolved_model: cap.resolved_model,
+            };
+        }
+
+        let res = if (prev_attempt != null && retry_feedback != null) {
+            agent.run(
+                root.agents.ChooseMoveRetry@spec(board_prompt, prev_attempt, retry_feedback),
+            )
+        } else {
+            agent.run(root.agents.ChooseMove@spec(board_prompt))
+        } catch (e) {
+            let pf: ai.errors.ParseFailed => {
+                return _ModelOutputError {
+                    detail: pf.message ?? "output did not match DirectMove schema",
+                    latency_ms: elapsed_ms(started),
+                    usage: cap.to_usage(),
+                    raw_output: pf.raw_output,
+                    finish_reason: "parse_failed",
+                    resolved_model: cap.resolved_model,
+                };
+            },
+            let ref: ai.errors.Refused => {
+                return _ModelOutputError {
+                    detail: `model refused: ${ref.reason ?? "unknown"}`,
+                    latency_ms: elapsed_ms(started),
+                    usage: cap.to_usage(),
+                    raw_output: cap.raw_output,
+                    finish_reason: "refused",
+                    resolved_model: cap.resolved_model,
+                };
+            },
+            let fr: ai.errors.FinishReasonError => {
+                return _ModelOutputError {
+                    detail: `truncated/stopped output: ${fr.finish_reason}`,
+                    latency_ms: elapsed_ms(started),
+                    usage: cap.to_usage(),
+                    raw_output: fr.raw_output,
+                    finish_reason: `${fr.finish_reason}`,
+                    resolved_model: cap.resolved_model,
+                };
+            },
+            let nf: ai.errors.NetworkFailure => {
+                if (attempt < backoff_secs.length() && !is_non_retryable_body(nf.raw_body)) {
+                    let wait_s = backoff_secs.at(attempt) ?? 15;
+                    log.warn(
+                        `transient network error (${nf.detail}); sleeping ${wait_s}s before retry`,
+                    );
+                    baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                    attempt += 1;
+                    continue;
+                }
+                throw nf;
+            },
+            let rl: ai.errors.RateLimited => {
+                if (attempt < backoff_secs.length() && !is_non_retryable_body(rl.raw_body)) {
+                    let wait_s = backoff_secs.at(attempt) ?? 15;
+                    log.warn(`rate limited; sleeping ${wait_s}s before retry`);
+                    baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                    attempt += 1;
+                    continue;
+                }
+                throw rl;
+            },
+            let pe: ai.errors.ProviderError => {
+                if (attempt < backoff_secs.length() && !is_non_retryable_body(pe.raw_body)) {
+                    let wait_s = backoff_secs.at(attempt) ?? 15;
+                    log.warn(`transient provider error; sleeping ${wait_s}s before retry`);
+                    baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                    attempt += 1;
+                    continue;
+                }
+                throw pe;
+            },
+            let to: baml.errors.Timeout => {
+                if (attempt < backoff_secs.length()) {
+                    let wait_s = backoff_secs.at(attempt) ?? 15;
+                    log.warn(`request timed out; sleeping ${wait_s}s before retry`);
+                    baml.sys.sleep(baml.time.Duration.from_seconds(wait_s));
+                    attempt += 1;
+                    continue;
+                }
+                throw to;
+            },
+        };
+        return _ParsedDirectMove {
+            uci: res.value.uci,
+            plan: null,
+            usage: sum_usage(res.usage),
+            latency_ms: elapsed_ms(started),
+            raw_output: cap.raw_output,
+            resolved_model: cap.resolved_model,
+        };
+    }
+}
+
+// Protocol v3 (zero-tool direct move): sends bordered 2D Unicode board + FEN +
+// move history + legal moves on turn 1; retries up to MAX_MISTAKES with native
+// assistant/user feedback on illegal or unparseable moves.
+function llm_choose_move_v3(
+    bridge: ChessBridge,
+    ctx: MoveContext,
+    llm_client: ai.Client,
+    with_plan: bool = false,
+    backoff_secs: int[] = TRANSIENT_BACKOFF_SECS,
+) -> MoveOutcome {
+    let legal_uci = bridge
+        .legal_moves(ctx.start_fen, moves = ctx.moves_uci)
+        .moves.map((m) -> { m.uci });
+    let view = bridge.board_view(ctx.start_fen, moves = ctx.moves_uci, borders = true);
+    let board_prompt = direct_board_prompt(ctx, view.unicode, legal_uci);
+    let st = _DialogState.empty();
+    let prev_attempt: string? = null;
+    let retry_feedback: string? = null;
+
+    while (st.mistakes < MAX_MISTAKES) {
+        st.turns += 1;
+        match (
+            invoke_direct_move(
+                board_prompt,
+                llm_client,
+                with_plan = with_plan,
+                prev_attempt = prev_attempt,
+                retry_feedback = retry_feedback,
+                backoff_secs = backoff_secs,
+            )
+        ) {
+            let bad: _ModelOutputError => {
+                st.mistakes += 1;
+                st.record(
+                    "parse_error",
+                    null,
+                    false,
+                    null,
+                    bad.usage,
+                    bad.latency_ms,
+                    raw_output = bad.raw_output,
+                    finish_reason = bad.finish_reason,
+                    resolved_model = bad.resolved_model,
+                );
+                prev_attempt = bad.raw_output ?? "(invalid response)";
+                retry_feedback = `Your reply could not be parsed (${bad.detail}). Pick strictly one move from the Legal moves list above and return valid JSON.`;
+            },
+            let ok: _ParsedDirectMove => {
+                if (
+                    ctx.ply == 0
+                        && st.turns == 1
+                        && ok.usage.input_tokens > PROMPT_BLOAT_WARN_TOKENS_V3
+                ) {
+                    log.warn(
+                        `prompt bloat detected on ply 1 turn 1 (${ok.usage.input_tokens} input tokens vs ~1300 expected) — check endpoint system-prompt configuration`,
+                    );
+                }
+                let uci = ok.uci.trim().to_lower_case();
+                if (legal_uci.includes(uci)) {
+                    st.record(
+                        "make_move",
+                        uci,
+                        true,
+                        null,
+                        ok.usage,
+                        ok.latency_ms,
+                        plan = ok.plan,
+                        raw_output = ok.raw_output,
+                        resolved_model = ok.resolved_model,
+                    );
+                    return st.to_chosen(uci);
+                }
+                st.mistakes += 1;
+                let check = bridge.apply_move(ctx.start_fen, ok.uci, moves = ctx.moves_uci);
+                st.record(
+                    "make_move",
+                    ok.uci,
+                    false,
+                    check.castling_diagnostic,
+                    ok.usage,
+                    ok.latency_ms,
+                    plan = ok.plan,
+                    raw_output = ok.raw_output,
+                    resolved_model = ok.resolved_model,
+                );
+                prev_attempt = ok.raw_output ?? if let p: string = ok.plan {
+                    `{"plan": "${p}", "uci": "${ok.uci}"}`
+                } else {
+                    `{"uci": "${ok.uci}"}`
+                };
+                retry_feedback = `"${ok.uci}" is not a legal Chess960 UCI move here. Pick strictly from the Legal moves list above and reply with valid JSON.`;
+            },
+        }
+    }
+
+    st.to_failed("too_many_wrong_actions")
 }
 
 function other_side(side: Side) -> Side {
@@ -731,7 +1246,12 @@ function pgn_result(winner: Winner) -> string {
     }
 }
 
-function play_game(position_id: int, white: Player, black: Player) -> GameLog throws GameError {
+function play_game(
+    position_id: int,
+    white: Player,
+    black: Player,
+    schema_version: int = GAME_LOG_SCHEMA_VERSION,
+) -> GameLog throws GameError {
     let started = baml.time.Instant.now();
     let bridge = ChessBridge.open();
     defer { bridge.close() }
@@ -834,8 +1354,18 @@ function play_game(position_id: int, white: Player, black: Player) -> GameLog th
         pgn_result(winner),
     ).pgn;
 
+    let white_protocol: LlmProtocol? = match (white) {
+        let lp: LlmPlayer => lp.protocol,
+        _ => null,
+    };
+    let black_protocol: LlmProtocol? = match (black) {
+        let lp: LlmPlayer => lp.protocol,
+        _ => null,
+    };
+    let has_llm = white.kind() == "llm" || black.kind() == "llm";
+
     GameLog {
-        schema_version: GAME_LOG_SCHEMA_VERSION,
+        schema_version: schema_version,
         timestamp_utc: baml.time.Instant.now().to_string(),
         position_id: position_id,
         start_fen: start.fen,
@@ -867,6 +1397,18 @@ function play_game(position_id: int, white: Player, black: Player) -> GameLog th
         pgn: pgn,
         python_chess_version: version.python_chess_version,
         stockfish_name: version.stockfish_name,
+        white_protocol: white_protocol,
+        black_protocol: black_protocol,
+        temperature: if (has_llm) {
+            root.agents.GATEWAY_TEMPERATURE
+        } else {
+            null
+        },
+        max_tokens: if (has_llm) {
+            root.agents.GATEWAY_MAX_TOKENS
+        } else {
+            null
+        },
     }
 }
 
@@ -1034,4 +1576,63 @@ test "infrastructure errors propagate instead of counting as chess mistakes" {
         ai.errors.RateLimited => true,
     };
     assert.is_true(propagated)
+}
+
+test "protocol v3 direct move commits in 1 turn and recovers via multi-turn retry" {
+    let bridge = ChessBridge.open();
+    defer { bridge.close() }
+    let start = bridge.start_position(518);
+    let ctx = MoveContext {
+        position_id: 518,
+        start_fen: start.fen,
+        current_fen: start.fen,
+        moves_uci: [],
+        moves_san: [],
+        side: "white",
+        ply: 0,
+    };
+
+    // 1-turn legal direct move
+    let clean_fake = _ScriptedClient {
+        replies: [`{"uci": "e2e4"}`],
+        cursor: 0,
+    };
+    match (llm_choose_move_v3(bridge, ctx, clean_fake, with_plan = false)) {
+        let ok: MoveChosen => {
+            assert.equal(ok.uci, "e2e4");
+            assert.equal(ok.dialog_turns, 1);
+            assert.equal(ok.mistakes, 0);
+            assert.equal(ok.get_board_count, 0);
+            assert.equal(ok.get_legal_count, 0);
+        },
+        MoveFailed => assert.is_true(false),
+    };
+
+    // Illegal attempt followed by clean retry recovery
+    let retry_fake = _ScriptedClient {
+        replies: [`{"uci": "e2e5"}`, `{"uci": "d2d4"}`],
+        cursor: 0,
+    };
+    match (llm_choose_move_v3(bridge, ctx, retry_fake, with_plan = false)) {
+        let ok: MoveChosen => {
+            assert.equal(ok.uci, "d2d4");
+            assert.equal(ok.dialog_turns, 2);
+            assert.equal(ok.mistakes, 1);
+        },
+        MoveFailed => assert.is_true(false),
+    };
+
+    // Optional CoT plan variant
+    let cot_fake = _ScriptedClient {
+        replies: [`{"plan": "Control the center.", "uci": "c2c4"}`],
+        cursor: 0,
+    };
+    match (llm_choose_move_v3(bridge, ctx, cot_fake, with_plan = true)) {
+        let ok: MoveChosen => {
+            assert.equal(ok.uci, "c2c4");
+            assert.equal(ok.dialog_turns, 1);
+            assert.equal(ok.mistakes, 0);
+        },
+        MoveFailed => assert.is_true(false),
+    }
 }

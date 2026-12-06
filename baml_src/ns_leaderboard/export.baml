@@ -163,6 +163,7 @@ function rebuild_payload(
     let logs = entries.map((e) -> { e.game });
     let (let kinds, let grouped) = group_by_player(logs);
     let llm_elos = root.eval.fit_all_llm_elos(logs);
+    let llm_elos_nf = root.eval.fit_all_llm_elos(logs, exclude_forfeits = true);
     let models: root.eval.ModelSummary[] = [];
     let anchors: root.eval.ModelSummary[] = [];
 
@@ -176,7 +177,18 @@ function rebuild_payload(
         } else {
             null
         };
-        let summary = root.eval.summarize(name, kind, player_logs, elo_override = ov);
+        let ov_nf = if (kind == "llm") {
+            llm_elos_nf.get(name)?.elo
+        } else {
+            null
+        };
+        let summary = root.eval.summarize(
+            name,
+            kind,
+            player_logs,
+            elo_override = ov,
+            elo_no_forfeits_override = ov_nf,
+        );
         if (kind == "llm") {
             models.push(summary);
         } else {
@@ -384,10 +396,23 @@ test "rebuild_payload separates LLM models from anchor bots cleanly" {
                 null,
             ),
         },
+        GameEntry {
+            file: "game_97_c.json",
+            game: root.eval._mock_log(
+                97,
+                "muse/test(low)",
+                "llm",
+                "Random",
+                "random",
+                "white",
+                "checkmate",
+                null,
+            ),
+        },
     ];
     let p = rebuild_payload(entries);
-    assert.equal(p.total_games, 2);
-    assert.equal(p.positions_covered, 2);
+    assert.equal(p.total_games, 3);
+    assert.equal(p.positions_covered, 3);
     assert.equal(p.models.length(), 1);
     assert.equal(p.anchors.length(), 2);
     assert.equal(p.models.at(0)?.name ?? "", "muse/test(low)");

@@ -4,7 +4,8 @@
 
 const DEFAULT_GATEWAY_URL = "https://openrouter.ai/api/v1";
 const GATEWAY_TIMEOUT_SECS = 180;
-const GATEWAY_MAX_TOKENS = 16384;
+const GATEWAY_MAX_TOKENS = 32768;
+const GATEWAY_TEMPERATURE = 0.0;
 const GATEWAY_MAX_ATTEMPTS = 3;
 
 class GetCurrentBoard {
@@ -26,6 +27,35 @@ class MakeMove {
 
 type DialogAction = GetCurrentBoard | GetLegalMoves | MakeMove;
 
+class DirectMove {
+    /// Legal move in Chess960 UCI notation (castling = king captures its own rook, e.g. e1h1)
+    uci: string,
+}
+
+class DirectMoveWithPlan {
+    /// Brief 1-2 sentence candidate-move and tactical check before committing uci
+    plan: string,
+    /// Legal move in Chess960 UCI notation (castling = king captures its own rook, e.g. e1h1)
+    uci: string,
+}
+
+// Strip benchmark-only harness modifiers like "(cot)" or "+cot" before sending
+// the model slug to the upstream API, while keeping the canonical model name
+// intact for independent Elo ratings.
+function api_model_slug(canonical: string) -> string throws never {
+    if (canonical.ends_with("(cot)")) {
+        return canonical.replace("(cot)", "");
+    }
+    if (canonical.includes("+cot)")) {
+        return canonical.replace("+cot)", ")");
+    }
+    canonical
+}
+
+function model_uses_cot(canonical: string) -> bool throws never {
+    canonical.ends_with("(cot)") || canonical.includes("+cot)")
+}
+
 function safe_env(name: string) -> string? throws never {
     baml.env.get(name) catch_all (_) {
         _ => null,
@@ -36,7 +66,9 @@ function safe_env(name: string) -> string? throws never {
 // Overrides: CHESS960_GATEWAY_URL, CHESS960_GATEWAY_KEY.
 // Model argument is the endpoint's model slug, optionally including a thinking/
 // reasoning-level suffix so each effort level is rated independently.
-function gateway_client(model: string) -> ai.Client throws baml.errors.InvalidArgument {
+function gateway_client(model: string, temperature: float = GATEWAY_TEMPERATURE) -> ai.Client
+    throws baml.errors.InvalidArgument
+{
     let base_url = safe_env("CHESS960_GATEWAY_URL") ?? DEFAULT_GATEWAY_URL;
     let api_key = safe_env("CHESS960_GATEWAY_KEY");
     if (!api_key) {
@@ -45,11 +77,12 @@ function gateway_client(model: string) -> ai.Client throws baml.errors.InvalidAr
         };
     }
     let inner = openai.GenericClient.new(
-        model = model,
+        model = api_model_slug(model),
         base_url = base_url,
         api_key = api_key,
         request_body = { "stream": false },
         timeout = baml.time.Duration.from_seconds(GATEWAY_TIMEOUT_SECS),
+        temperature = temperature,
         max_tokens = GATEWAY_MAX_TOKENS,
     );
     ai.clients.Retry.new(inner = inner, max_attempts = GATEWAY_MAX_ATTEMPTS)
@@ -62,6 +95,7 @@ client DefaultLlm = ai.clients.Retry.new(
         api_key = env.CHESS960_GATEWAY_KEY,
         request_body = { "stream": false },
         timeout = baml.time.Duration.from_seconds(GATEWAY_TIMEOUT_SECS),
+        temperature = GATEWAY_TEMPERATURE,
         max_tokens = GATEWAY_MAX_TOKENS,
     ),
     max_attempts = GATEWAY_MAX_ATTEMPTS,
@@ -87,6 +121,100 @@ function DialogTurn(transcript: string) -> DialogAction {
 
         ${role("user")}
         ${transcript}
+    `
+}
+
+// Protocol v3 (zero-tool direct move): bordered 2D Unicode board + Shredder-FEN
+// + move history + legal moves are always in context from turn 1.
+function ChooseMove(board_prompt: string) -> DirectMove {
+    client: DefaultLlm
+    prompt: `
+        ${role("system")}
+        You are playing Chess960 (Fischer Random chess) at your highest possible strength.
+        Rules are standard chess except the starting back-rank arrangement varies and castling lands the king on g/c-file and rook on f/d-file as in standard chess.
+        Moves use Chess960 UCI notation (e.g. e2e4, g7g8q for promotion; castling is written as the king capturing its own rook, e.g. e1h1 — NOT e1g1).
+
+        Choose the single strongest legal move from the provided board and legal moves list.
+
+        ${ctx.output_format()}
+        ${cache()}
+
+        ${role("user")}
+        ${board_prompt}
+    `
+}
+
+function ChooseMoveRetry(
+    board_prompt: string,
+    prev_attempt: string,
+    retry_feedback: string,
+) -> DirectMove {
+    client: DefaultLlm
+    prompt: `
+        ${role("system")}
+        You are playing Chess960 (Fischer Random chess) at your highest possible strength.
+        Rules are standard chess except the starting back-rank arrangement varies and castling lands the king on g/c-file and rook on f/d-file as in standard chess.
+        Moves use Chess960 UCI notation (e.g. e2e4, g7g8q for promotion; castling is written as the king capturing its own rook, e.g. e1h1 — NOT e1g1).
+
+        Choose the single strongest legal move from the provided board and legal moves list.
+
+        ${ctx.output_format()}
+        ${cache()}
+
+        ${role("user")}
+        ${board_prompt}
+
+        ${role("assistant")}
+        ${prev_attempt}
+
+        ${role("user")}
+        ${retry_feedback}
+    `
+}
+
+function ChooseMoveWithPlan(board_prompt: string) -> DirectMoveWithPlan {
+    client: DefaultLlm
+    prompt: `
+        ${role("system")}
+        You are playing Chess960 (Fischer Random chess) at your highest possible strength.
+        Rules are standard chess except the starting back-rank arrangement varies and castling lands the king on g/c-file and rook on f/d-file as in standard chess.
+        Moves use Chess960 UCI notation (e.g. e2e4, g7g8q for promotion; castling is written as the king capturing its own rook, e.g. e1h1 — NOT e1g1).
+
+        Write a brief 1-2 sentence candidate check in "plan", then commit the single strongest legal move from the legal moves list in "uci".
+
+        ${ctx.output_format()}
+        ${cache()}
+
+        ${role("user")}
+        ${board_prompt}
+    `
+}
+
+function ChooseMoveWithPlanRetry(
+    board_prompt: string,
+    prev_attempt: string,
+    retry_feedback: string,
+) -> DirectMoveWithPlan {
+    client: DefaultLlm
+    prompt: `
+        ${role("system")}
+        You are playing Chess960 (Fischer Random chess) at your highest possible strength.
+        Rules are standard chess except the starting back-rank arrangement varies and castling lands the king on g/c-file and rook on f/d-file as in standard chess.
+        Moves use Chess960 UCI notation (e.g. e2e4, g7g8q for promotion; castling is written as the king capturing its own rook, e.g. e1h1 — NOT e1g1).
+
+        Write a brief 1-2 sentence candidate check in "plan", then commit the single strongest legal move from the legal moves list in "uci".
+
+        ${ctx.output_format()}
+        ${cache()}
+
+        ${role("user")}
+        ${board_prompt}
+
+        ${role("assistant")}
+        ${prev_attempt}
+
+        ${role("user")}
+        ${retry_feedback}
     `
 }
 

@@ -153,6 +153,13 @@ class _StartReq {
     position_id: int,
 }
 
+class _BoardReq {
+    cmd: string,
+    fen: string,
+    moves: string[],
+    borders: bool,
+}
+
 class _HistoryReq {
     cmd: string,
     fen: string,
@@ -334,17 +341,23 @@ class ChessBridge {
         baml.json.to<PositionInfo>(self.send_line(payload))
     }
 
-    function board_view(self, start_fen: string, moves: string[] = []) -> BoardView
+    function board_view(
+        self,
+        start_fen: string,
+        moves: string[] = [],
+        borders: bool = false,
+    ) -> BoardView
         throws BridgeError
             | baml.errors.Io
             | baml.json.ParseError
             | baml.json.DecodeError
             | baml.json.SerializationError
     {
-        let payload = baml.json.stringify(_HistoryReq {
+        let payload = baml.json.stringify(_BoardReq {
             cmd: "board",
             fen: start_fen,
             moves: moves,
+            borders: borders,
         });
         baml.json.to<BoardView>(self.send_line(payload))
     }

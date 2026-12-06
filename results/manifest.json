@@ -1,7 +1,7 @@
 {
   "dataset": "chess960-llm-leaderboard",
   "schema_version": 2,
-  "generated_at_utc": "2026-12-04T18:00:39.91136Z",
+  "generated_at_utc": "2026-12-06T00:42:08.311292Z",
   "total_games": 134,
   "suite_size": 41,
   "positions_covered": 7,

@@ -134,7 +134,15 @@ class EnginePool:
         if engine_kind not in ENGINE_PATHS:
             raise ValueError(f"unknown engine kind: {engine_kind}")
         if engine_kind not in self._engines:
-            self._engines[engine_kind] = chess.engine.SimpleEngine.popen_uci(ENGINE_PATHS[engine_kind])
+            eng = chess.engine.SimpleEngine.popen_uci(ENGINE_PATHS[engine_kind])
+            det_opts: dict[str, Any] = {}
+            if "Threads" in eng.options:
+                det_opts["Threads"] = 1
+            if "Hash" in eng.options:
+                det_opts["Hash"] = 64
+            if det_opts:
+                eng.configure(det_opts)
+            self._engines[engine_kind] = eng
         return self._engines[engine_kind]
 
     def engine_name(self, engine_kind: str) -> str:
@@ -235,9 +243,17 @@ def cmd_apply(fen: str, uci: str, moves: list[str] | None = None) -> dict[str, A
     }
 
 
-def cmd_board(fen: str, moves: list[str] | None = None) -> dict[str, Any]:
+def cmd_board(
+    fen: str,
+    moves: list[str] | None = None,
+    borders: bool = False,
+) -> dict[str, Any]:
     board = board_from_history(fen, moves)
-    return {"fen": board.shredder_fen(), "unicode": board.unicode()}
+    uni = board.unicode(borders=True, empty_square="·") if borders else board.unicode()
+    return {
+        "fen": board.shredder_fen(),
+        "unicode": uni,
+    }
 
 
 def cmd_status(fen: str, moves: list[str] | None = None) -> dict[str, Any]:
@@ -316,7 +332,7 @@ def cmd_pgn(
 
 def cmd_version(pool: EnginePool) -> dict[str, Any]:
     return {
-        "protocol_version": 2,
+        "protocol_version": 3,
         "python_chess_version": chess.__version__,
         "stockfish_name": pool.engine_name("stockfish"),
         "fairy_stockfish_name": pool.engine_name("fairy-stockfish"),
@@ -335,7 +351,7 @@ def dispatch(req: dict[str, Any], pool: EnginePool) -> dict[str, Any]:
     if cmd == "status":
         return cmd_status(str(req["fen"]), moves)
     if cmd == "board":
-        return cmd_board(str(req["fen"]), moves)
+        return cmd_board(str(req["fen"]), moves, borders=bool(req.get("borders", False)))
     if cmd == "engine":
         uci_elo = req.get("uci_elo")
         nodes = req.get("nodes")

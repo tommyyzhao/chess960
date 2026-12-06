@@ -10,18 +10,20 @@
 const CALIBRATION_GAMES_DIR = "results/calibration/games";
 const REFERENCE_ANCHOR_NAME = "Stockfish-Elo1320-100ms";
 const REFERENCE_ANCHOR_ELO = 1320.0;
+const DEFAULT_ANCHOR_NODES = 10000;
 
-function calibration_players() -> root.game.Player[] {
+function calibration_players(nodes: int? = null) -> root.game.Player[] {
+    let mt = if (nodes != null) { 0 } else { 100 };
     [
         root.game.RandomPlayer { seed: 101 },
-        root.game.EnginePlayer.fairy(600, movetime_ms = 100),
-        root.game.EnginePlayer.fairy(700, movetime_ms = 100),
-        root.game.EnginePlayer.fairy(800, movetime_ms = 100),
-        root.game.EnginePlayer.fairy(900, movetime_ms = 100),
-        root.game.EnginePlayer.fairy(1200, movetime_ms = 100),
-        root.game.EnginePlayer.fairy(1500, movetime_ms = 100),
-        root.game.EnginePlayer.stockfish_elo(1320, movetime_ms = 100),
-        root.game.EnginePlayer.stockfish_elo(1600, movetime_ms = 100),
+        root.game.EnginePlayer.fairy(600, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.fairy(700, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.fairy(800, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.fairy(900, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.fairy(1200, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.fairy(1500, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.stockfish_elo(1320, movetime_ms = mt, nodes = nodes),
+        root.game.EnginePlayer.stockfish_elo(1600, movetime_ms = mt, nodes = nodes),
     ]
 }
 
@@ -68,10 +70,12 @@ function run_cal_task(t: _MatchTask, force: bool) -> _TaskOutcome throws never {
 }
 
 // Run overlapping ladder calibration games and write results/calibration/anchors.json.
+// Pass `nodes` (e.g. DEFAULT_ANCHOR_NODES = 10000) for hardware-independent fixed-node anchors.
 function run_calibration(
-    positions_csv: string = "0,97,194,291,388,485,518,582,679,776,873,959",
+    positions_csv: string = "0,97,194,291,388,485,582,679,776,873,959",
     concurrency: int = 6,
     force: bool = false,
+    nodes: int? = null,
 ) -> CalibrationReport
     throws baml.errors.InvalidArgument
         | baml.errors.ParseError
@@ -79,7 +83,7 @@ function run_calibration(
         | baml.json.SerializationError
 {
     let positions = parse_positions_csv(positions_csv);
-    let ladder = calibration_players();
+    let ladder = calibration_players(nodes = nodes);
     // Overlapping pairs (distance 1 and 2 along the ladder) guarantee dense,
     // non-shutout links across all 7 anchor rungs.
     let pair_indices: (int, int)[] = [

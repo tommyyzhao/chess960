@@ -105,13 +105,16 @@ class ModelSummary {
     elo: float?,
     elo_ci_low: float?,
     elo_ci_high: float?,
+    elo_no_forfeits: float?,
 }
 
-// Clean Chess960 DialogTurn opening prompt baseline (~420 tokens) and threshold
-// above which per-turn system-prompt overhead is stripped when estimating
-// normalized benchmark tokens and public API cost per game.
-const CLEAN_OPENING_PROMPT_TOKENS = 420;
-const INJECTED_OVERHEAD_THRESHOLD = 1000;
+// Clean opening prompt baselines (~420 tokens for v2 FEN-only, ~1300 tokens for
+// v3 bordered-Unicode-board + legal moves) and thresholds above which per-turn
+// system-prompt overhead is stripped for normalized benchmark token/cost metrics.
+const CLEAN_OPENING_PROMPT_TOKENS_V2 = 420;
+const INJECTED_OVERHEAD_THRESHOLD_V2 = 1000;
+const CLEAN_OPENING_PROMPT_TOKENS_V3 = 1300;
+const INJECTED_OVERHEAD_THRESHOLD_V3 = 1800;
 
 function normalized_input_tokens(g: root.game.GameLog, side: root.game.Side) -> int throws never {
     let raw_in = match (side) {
@@ -125,6 +128,16 @@ function normalized_input_tokens(g: root.game.GameLog, side: root.game.Side) -> 
     if (raw_in <= 0 || turns <= 0) {
         return raw_in;
     }
+    let clean_base = if (g.schema_version >= root.game.PROTOCOL_V3_SCHEMA_VERSION) {
+        CLEAN_OPENING_PROMPT_TOKENS_V3
+    } else {
+        CLEAN_OPENING_PROMPT_TOKENS_V2
+    };
+    let threshold = if (g.schema_version >= root.game.PROTOCOL_V3_SCHEMA_VERSION) {
+        INJECTED_OVERHEAD_THRESHOLD_V3
+    } else {
+        INJECTED_OVERHEAD_THRESHOLD_V2
+    };
     let min_turn_in = 0;
     for (let pl in g.plies) {
         if (pl.side == side) {
@@ -140,12 +153,12 @@ function normalized_input_tokens(g: root.game.GameLog, side: root.game.Side) -> 
     if (min_turn_in == 0) {
         min_turn_in = raw_in / turns;
     }
-    if (min_turn_in <= INJECTED_OVERHEAD_THRESHOLD) {
+    if (min_turn_in <= threshold) {
         return raw_in;
     }
-    let overhead_per_turn = min_turn_in - CLEAN_OPENING_PROMPT_TOKENS;
+    let overhead_per_turn = min_turn_in - clean_base;
     let adjusted = raw_in - turns * overhead_per_turn;
-    let floor = turns * CLEAN_OPENING_PROMPT_TOKENS;
+    let floor = turns * clean_base;
     if (adjusted > floor) {
         adjusted
     } else {
@@ -186,6 +199,9 @@ function model_price_per_million(base_model: string) -> (float, float)? throws n
     }
     if (m.includes("muse-spark")) {
         return (0.50, 2.00);
+    }
+    if (m.includes("gpt-6-luna") || m.includes("gpt-4o-mini")) {
+        return (0.25, 2.00);
     }
     if (m.includes("haiku")) {
         return (0.80, 4.00);
@@ -287,6 +303,39 @@ function load_calibrated_anchors() -> map<string, float> throws never {
     };
     for (let a in report.anchors) {
         out.set(a.name, a.elo);
+    }
+    out
+}
+
+// Load calibrated anchor standard errors (from 95% CIs in anchors.json) so LLM
+// CIs propagate anchor calibration uncertainty rather than treating anchors as exact.
+function load_calibrated_anchor_ses() -> map<string, float> throws never {
+    let out: map<string, float> = {};
+    let exists = baml.fs.exists(CALIBRATION_ANCHORS_PATH) catch (e) {
+        baml.errors.Io => false,
+    };
+    if (!exists) {
+        return out;
+    }
+    let text = baml.fs.read(CALIBRATION_ANCHORS_PATH) catch (e) {
+        baml.errors.Io => return out,
+        baml.errors.ParseError => return out,
+    };
+    let report = baml.json.decode<CalibrationReport>(text) catch (e) {
+        baml.json.ParseError => return out,
+        baml.json.DecodeError => return out,
+    };
+    for (let a in report.anchors) {
+        if (a.is_reference) {
+            out.set(a.name, 0.0);
+        } else if (a.ci_low != null && a.ci_high != null) {
+            let lo = a.ci_low ?? a.elo;
+            let hi = a.ci_high ?? a.elo;
+            let se = (hi - lo) / (2.0 * 1.96);
+            if (se > 0.0) {
+                out.set(a.name, se);
+            }
+        }
     }
     out
 }
@@ -515,92 +564,530 @@ function ratable_players(
     out
 }
 
-function fit_bradley_terry(
-    logs: root.game.GameLog[],
-    fixed_anchors: map<string, float>,
-) -> map<string, EloEstimate> {
-    let adj = build_adjacency(logs);
-    let ratable = ratable_players(adj, fixed_anchors);
-    let ratings: map<string, float> = {};
-    for (let a in fixed_anchors.keys()) {
-        if let v: float = fixed_anchors.get(a) {
-            ratings.set(a, v);
-        }
+// Gauss-Jordan matrix inversion with partial pivoting for full-Hessian
+// covariance estimation. Returns null if singular.
+function invert_matrix(mat: float[][]) -> float[][]? throws never {
+    let n = mat.length();
+    if (n == 0) {
+        return [];
     }
-    for (let u in ratable) {
-        ratings.set(u, 1000.0);
+    let a: float[][] = [];
+    let inv: float[][] = [];
+    let i = 0;
+    while (i < n) {
+        let row_a: float[] = [];
+        let row_inv: float[] = [];
+        let src = mat.at(i) ?? [];
+        let j = 0;
+        while (j < n) {
+            row_a.push(src.at(j) ?? 0.0);
+            row_inv.push(if (i == j) { 1.0 } else { 0.0 });
+            j += 1;
+        }
+        a.push(row_a);
+        inv.push(row_inv);
+        i += 1;
     }
 
-    let k = (10.0).ln() / 400.0;
-    let sweep = 0;
-    while (sweep < 200 && ratable.length() > 0) {
-        sweep += 1;
-        let max_delta = 0.0;
-        for (let u in ratable) {
-            let r_u = ratings.get(u) ?? 1000.0;
-            let grad = 0.0;
-            let info = 0.0;
-            if let m: map<string, _PairRecord> = adj.get(u) {
-                for (let rec in m.values()) {
-                    if let r_o: float = ratings.get(rec.opponent) {
-                        let n = rec.games * 1.0;
-                        let e = expected_score(r_u, r_o);
-                        grad += (rec.points - n * e) * k;
-                        info += n * e * (1.0 - e) * k * k;
+    let col = 0;
+    while (col < n) {
+        let piv = col;
+        let max_abs = ((a.at(col) ?? []).at(col) ?? 0.0).abs();
+        let r = col + 1;
+        while (r < n) {
+            let v = ((a.at(r) ?? []).at(col) ?? 0.0).abs();
+            if (v > max_abs) {
+                max_abs = v;
+                piv = r;
+            }
+            r += 1;
+        }
+        if (max_abs < 1.0e-12) {
+            return null;
+        }
+        if (piv != col) {
+            let tmp_a = a.at(col) ?? [];
+            let tmp_i = inv.at(col) ?? [];
+            a[col] = a.at(piv) ?? [];
+            inv[col] = inv.at(piv) ?? [];
+            a[piv] = tmp_a;
+            inv[piv] = tmp_i;
+        }
+        let piv_row_a = a.at(col) ?? [];
+        let piv_row_i = inv.at(col) ?? [];
+        let diag = piv_row_a.at(col) ?? 1.0;
+        let k = 0;
+        while (k < n) {
+            piv_row_a[k] = (piv_row_a.at(k) ?? 0.0) / diag;
+            piv_row_i[k] = (piv_row_i.at(k) ?? 0.0) / diag;
+            k += 1;
+        }
+        let row_idx = 0;
+        while (row_idx < n) {
+            if (row_idx != col) {
+                let target_a = a.at(row_idx) ?? [];
+                let target_i = inv.at(row_idx) ?? [];
+                let factor = target_a.at(col) ?? 0.0;
+                if (factor != 0.0) {
+                    let c = 0;
+                    while (c < n) {
+                        target_a[c] = (target_a.at(c) ?? 0.0) - factor * (piv_row_a.at(c) ?? 0.0);
+                        target_i[c] = (target_i.at(c) ?? 0.0) - factor * (piv_row_i.at(c) ?? 0.0);
+                        c += 1;
                     }
                 }
             }
-            if (info > 0.0) {
-                let raw_step = grad / info;
-                // Dampen large initial Newton steps for smooth global convergence.
-                let step = if (raw_step > 400.0) {
-                    400.0
-                } else if (raw_step < -400.0) {
-                    -400.0
-                } else {
-                    raw_step
-                };
-                let next_r = r_u + step;
-                let clamped = if (next_r > 4000.0) {
-                    4000.0
-                } else if (next_r < -1000.0) {
-                    -1000.0
-                } else {
-                    next_r
-                };
-                ratings.set(u, clamped);
-                if (step.abs() > max_delta) {
-                    max_delta = step.abs();
+            row_idx += 1;
+        }
+        col += 1;
+    }
+    inv
+}
+
+function _mat_add(mat: float[][], r: int, c: int, delta: float) -> void throws never {
+    if let row: float[] = mat.at(r) {
+        row[c] = (row.at(c) ?? 0.0) + delta;
+    }
+}
+
+// Joint Davidson-Bradley-Terry MLE with White color advantage (`gamma_white`),
+// draw parameter (`nu = exp(eta)` when draws exist), full-Hessian covariance
+// inversion, and anchor-uncertainty propagation via Schur/delta-method variance:
+//   Cov_total(x) = H_xx^-1 + (H_xx^-1 H_xA) diag(SE_A^2) (H_xx^-1 H_xA)^T.
+function fit_bradley_terry(
+    logs: root.game.GameLog[],
+    fixed_anchors: map<string, float>,
+    anchor_ses: map<string, float>? = null,
+) -> map<string, EloEstimate> {
+    let adj = build_adjacency(logs);
+    let ratable = ratable_players(adj, fixed_anchors);
+    let m = ratable.length();
+    if (m == 0) {
+        return {};
+    }
+
+    let u_index: map<string, int> = {};
+    let idx = 0;
+    for (let u in ratable) {
+        u_index.set(u, idx);
+        idx += 1;
+    }
+
+    let anchor_names: string[] = [];
+    let a_index: map<string, int> = {};
+    for (let a in fixed_anchors.keys()) {
+        a_index.set(a, anchor_names.length());
+        anchor_names.push(a);
+    }
+    let na = anchor_names.length();
+
+    // Filter games to those between ratable/fixed players (excluding self-play).
+    let active_logs: root.game.GameLog[] = [];
+    let draw_count = 0;
+    let decisive_count = 0;
+    let game_counts: map<string, int> = {};
+    for (let g in logs) {
+        if (g.white_name == g.black_name) {
+            continue;
+        }
+        let w_ok = u_index.get(g.white_name) != null || fixed_anchors.get(g.white_name) != null;
+        let b_ok = u_index.get(g.black_name) != null || fixed_anchors.get(g.black_name) != null;
+        if (!w_ok || !b_ok) {
+            continue;
+        }
+        active_logs.push(g);
+        if (g.winner == "draw") {
+            draw_count += 1;
+        } else {
+            decisive_count += 1;
+        }
+        if (u_index.get(g.white_name) != null) {
+            game_counts.set(g.white_name, (game_counts.get(g.white_name) ?? 0) + 1);
+        }
+        if (u_index.get(g.black_name) != null) {
+            game_counts.set(g.black_name, (game_counts.get(g.black_name) ?? 0) + 1);
+        }
+    }
+
+    let use_davidson = draw_count > 0 && decisive_count > 0;
+    let idx_gamma = m;
+    let idx_eta = m + 1;
+    let dim = if (use_davidson) { m + 2 } else { m + 1 };
+
+    let x: float[] = [];
+    let init_i = 0;
+    while (init_i < m) {
+        x.push(500.0);
+        init_i += 1;
+    }
+    x.push(0.0); // gamma_white (Elo)
+    if (use_davidson) {
+        x.push(-0.7); // eta = ln(nu), nu ~ 0.5 initial
+    }
+
+    let k_half = (10.0).ln() / 800.0;
+    // Weakly informative Gaussian priors on nuisance parameters (gamma ~ N(0, 100^2),
+    // eta ~ N(0, 4^2)) prevent degeneracy on tiny or unbalanced samples while having
+    // negligible effect once n >= 10.
+    let prior_gamma_prec = 1.0 / 10000.0;
+    let prior_eta_prec = 1.0 / 16.0;
+
+    let iter = 0;
+    while (iter < 60) {
+        iter += 1;
+        let grad: float[] = [];
+        let hess: float[][] = [];
+        let r = 0;
+        while (r < dim) {
+            grad.push(0.0);
+            let hrow: float[] = [];
+            let c = 0;
+            while (c < dim) {
+                hrow.push(if (r == c) { 1.0e-9 } else { 0.0 });
+                c += 1;
+            }
+            hess.push(hrow);
+            r += 1;
+        }
+
+        let gamma = x.at(idx_gamma) ?? 0.0;
+        let eta = if (use_davidson) {
+            x.at(idx_eta) ?? -0.7
+        } else {
+            -30.0
+        };
+        let theta = if (use_davidson) { eta.exp() } else { 0.0 };
+
+        // Nuisance priors
+        grad[idx_gamma] = (grad.at(idx_gamma) ?? 0.0) - prior_gamma_prec * gamma;
+        _mat_add(hess, idx_gamma, idx_gamma, prior_gamma_prec);
+        if (use_davidson) {
+            grad[idx_eta] = (grad.at(idx_eta) ?? 0.0) - prior_eta_prec * eta;
+            _mat_add(hess, idx_eta, idx_eta, prior_eta_prec);
+        }
+
+        for (let g in active_logs) {
+            let wi = u_index.get(g.white_name);
+            let bi = u_index.get(g.black_name);
+            let rw = if let i_w: int = wi {
+                x.at(i_w) ?? 500.0
+            } else {
+                fixed_anchors.get(g.white_name) ?? 0.0
+            };
+            let rb = if let i_b: int = bi {
+                x.at(i_b) ?? 500.0
+            } else {
+                fixed_anchors.get(g.black_name) ?? 0.0
+            };
+
+            let raw_delta = k_half * (rw + gamma - rb);
+            let delta = if (raw_delta > 12.0) {
+                12.0
+            } else if (raw_delta < -12.0) {
+                -12.0
+            } else {
+                raw_delta
+            };
+            let ep = delta.exp();
+            let em = (0.0 - delta).exp();
+            let z = ep + em + theta;
+            let pw = ep / z;
+            let pb = em / z;
+            let pd = theta / z;
+            let diff = pw - pb;
+
+            let s = match (g.winner) {
+                "white" => 1.0,
+                "black" => -1.0,
+                "draw" => 0.0,
+            };
+            let is_draw = if (g.winner == "draw") { 1.0 } else { 0.0 };
+
+            let g_delta = s - diff;
+            let i_dd = 1.0 - pd - diff * diff;
+            let i_de = 0.0 - pd * diff;
+            let i_ee = pd * (1.0 - pd);
+
+            // Gradient contributions
+            if let i_w: int = wi {
+                grad[i_w] = (grad.at(i_w) ?? 0.0) + k_half * g_delta;
+            }
+            if let i_b: int = bi {
+                grad[i_b] = (grad.at(i_b) ?? 0.0) - k_half * g_delta;
+            }
+            grad[idx_gamma] = (grad.at(idx_gamma) ?? 0.0) + k_half * g_delta;
+            if (use_davidson) {
+                grad[idx_eta] = (grad.at(idx_eta) ?? 0.0) + (is_draw - pd);
+            }
+
+            // Negative Hessian (Fisher info) contributions
+            let w_info = k_half * k_half * i_dd;
+            if let i_w: int = wi {
+                _mat_add(hess, i_w, i_w, w_info);
+                _mat_add(hess, i_w, idx_gamma, w_info);
+                _mat_add(hess, idx_gamma, i_w, w_info);
+                if (use_davidson) {
+                    _mat_add(hess, i_w, idx_eta, k_half * i_de);
+                    _mat_add(hess, idx_eta, i_w, k_half * i_de);
                 }
             }
+            if let i_b: int = bi {
+                _mat_add(hess, i_b, i_b, w_info);
+                _mat_add(hess, i_b, idx_gamma, 0.0 - w_info);
+                _mat_add(hess, idx_gamma, i_b, 0.0 - w_info);
+                if (use_davidson) {
+                    _mat_add(hess, i_b, idx_eta, 0.0 - k_half * i_de);
+                    _mat_add(hess, idx_eta, i_b, 0.0 - k_half * i_de);
+                }
+            }
+            if let i_w: int = wi {
+                if let i_b: int = bi {
+                    _mat_add(hess, i_w, i_b, 0.0 - w_info);
+                    _mat_add(hess, i_b, i_w, 0.0 - w_info);
+                }
+            }
+            _mat_add(hess, idx_gamma, idx_gamma, w_info);
+            if (use_davidson) {
+                _mat_add(hess, idx_gamma, idx_eta, k_half * i_de);
+                _mat_add(hess, idx_eta, idx_gamma, k_half * i_de);
+                _mat_add(hess, idx_eta, idx_eta, i_ee);
+            }
         }
-        if (max_delta < 0.01) {
+
+        let inv_h = invert_matrix(hess);
+        let step_vec: float[] = [];
+        let max_abs_step = 0.0;
+        if let hinv: float[][] = inv_h {
+            let i_row = 0;
+            while (i_row < dim) {
+                let row = hinv.at(i_row) ?? [];
+                let s_val = 0.0;
+                let j_col = 0;
+                while (j_col < dim) {
+                    s_val += (row.at(j_col) ?? 0.0) * (grad.at(j_col) ?? 0.0);
+                    j_col += 1;
+                }
+                step_vec.push(s_val);
+                if (s_val.abs() > max_abs_step) {
+                    max_abs_step = s_val.abs();
+                }
+                i_row += 1;
+            }
+        } else {
+            break;
+        }
+
+        // Line-damping cap so no single Newton step jumps > 250 Elo or > 1.5 in eta
+        let scale = if (max_abs_step > 250.0) {
+            250.0 / max_abs_step
+        } else {
+            1.0
+        };
+        let max_rating_delta = 0.0;
+        let u_i = 0;
+        while (u_i < dim) {
+            let d_val = (step_vec.at(u_i) ?? 0.0) * scale;
+            let cur = x.at(u_i) ?? 0.0;
+            let next_v = if (u_i < m) {
+                let cand = cur + d_val;
+                if (cand > 4000.0) {
+                    4000.0
+                } else if (cand < -1000.0) {
+                    -1000.0
+                } else {
+                    cand
+                }
+            } else if (u_i == idx_gamma) {
+                let cand = cur + d_val;
+                if (cand > 300.0) {
+                    300.0
+                } else if (cand < -300.0) {
+                    -300.0
+                } else {
+                    cand
+                }
+            } else {
+                let cand = cur + d_val;
+                if (cand > 4.0) {
+                    4.0
+                } else if (cand < -6.0) {
+                    -6.0
+                } else {
+                    cand
+                }
+            };
+            x[u_i] = next_v;
+            if ((next_v - cur).abs() > max_rating_delta) {
+                max_rating_delta = (next_v - cur).abs();
+            }
+            u_i += 1;
+        }
+        if (max_rating_delta < 0.01) {
             break;
         }
     }
 
-    let estimates: map<string, EloEstimate> = {};
-    for (let u in ratable) {
-        let r_u = ratings.get(u) ?? 1000.0;
-        let info = 0.0;
-        let g_count = 0;
-        if let m: map<string, _PairRecord> = adj.get(u) {
-            for (let rec in m.values()) {
-                if let r_o: float = ratings.get(rec.opponent) {
-                    let n = rec.games * 1.0;
-                    let e = expected_score(r_u, r_o);
-                    info += n * e * (1.0 - e) * k * k;
-                    g_count += rec.games;
+    // Recompute exact final Hessian H_xx and cross-Hessian H_xA at MLE for CIs.
+    let hess_f: float[][] = [];
+    let h_xa: float[][] = [];
+    let r_f = 0;
+    while (r_f < dim) {
+        let hr: float[] = [];
+        let c_f = 0;
+        while (c_f < dim) {
+            hr.push(if (r_f == c_f) { 1.0e-9 } else { 0.0 });
+            c_f += 1;
+        }
+        hess_f.push(hr);
+        let xar: float[] = [];
+        let ja = 0;
+        while (ja < na) {
+            xar.push(0.0);
+            ja += 1;
+        }
+        h_xa.push(xar);
+        r_f += 1;
+    }
+    _mat_add(hess_f, idx_gamma, idx_gamma, prior_gamma_prec);
+    if (use_davidson) {
+        _mat_add(hess_f, idx_eta, idx_eta, prior_eta_prec);
+    }
+
+    let gamma_f = x.at(idx_gamma) ?? 0.0;
+    let theta_f = if (use_davidson) {
+        (x.at(idx_eta) ?? -0.7).exp()
+    } else {
+        0.0
+    };
+    for (let g in active_logs) {
+        let wi = u_index.get(g.white_name);
+        let bi = u_index.get(g.black_name);
+        let wa = a_index.get(g.white_name);
+        let ba = a_index.get(g.black_name);
+        let rw = if let i_w: int = wi {
+            x.at(i_w) ?? 500.0
+        } else {
+            fixed_anchors.get(g.white_name) ?? 0.0
+        };
+        let rb = if let i_b: int = bi {
+            x.at(i_b) ?? 500.0
+        } else {
+            fixed_anchors.get(g.black_name) ?? 0.0
+        };
+        let raw_delta = k_half * (rw + gamma_f - rb);
+        let delta = if (raw_delta > 12.0) {
+            12.0
+        } else if (raw_delta < -12.0) {
+            -12.0
+        } else {
+            raw_delta
+        };
+        let ep = delta.exp();
+        let em = (0.0 - delta).exp();
+        let z = ep + em + theta_f;
+        let pw = ep / z;
+        let pb = em / z;
+        let pd = theta_f / z;
+        let diff = pw - pb;
+        let i_dd = 1.0 - pd - diff * diff;
+        let i_de = 0.0 - pd * diff;
+        let i_ee = pd * (1.0 - pd);
+        let w_info = k_half * k_half * i_dd;
+
+        if let i_w: int = wi {
+            _mat_add(hess_f, i_w, i_w, w_info);
+            _mat_add(hess_f, i_w, idx_gamma, w_info);
+            _mat_add(hess_f, idx_gamma, i_w, w_info);
+            if (use_davidson) {
+                _mat_add(hess_f, i_w, idx_eta, k_half * i_de);
+                _mat_add(hess_f, idx_eta, i_w, k_half * i_de);
+            }
+            if let j_b: int = ba {
+                _mat_add(h_xa, i_w, j_b, 0.0 - w_info);
+                _mat_add(h_xa, idx_gamma, j_b, 0.0 - w_info);
+                if (use_davidson) {
+                    _mat_add(h_xa, idx_eta, j_b, 0.0 - k_half * i_de);
                 }
             }
         }
-        let se = if (info > 0.0) { 1.0 / info.sqrt() } else { 0.0 };
-        estimates.set(u, EloEstimate {
+        if let i_b: int = bi {
+            _mat_add(hess_f, i_b, i_b, w_info);
+            _mat_add(hess_f, i_b, idx_gamma, 0.0 - w_info);
+            _mat_add(hess_f, idx_gamma, i_b, 0.0 - w_info);
+            if (use_davidson) {
+                _mat_add(hess_f, i_b, idx_eta, 0.0 - k_half * i_de);
+                _mat_add(hess_f, idx_eta, i_b, 0.0 - k_half * i_de);
+            }
+            if let j_w: int = wa {
+                _mat_add(h_xa, i_b, j_w, 0.0 - w_info);
+                _mat_add(h_xa, idx_gamma, j_w, w_info);
+                if (use_davidson) {
+                    _mat_add(h_xa, idx_eta, j_w, k_half * i_de);
+                }
+            }
+        }
+        if let i_w: int = wi {
+            if let i_b: int = bi {
+                _mat_add(hess_f, i_w, i_b, 0.0 - w_info);
+                _mat_add(hess_f, i_b, i_w, 0.0 - w_info);
+            }
+        }
+        _mat_add(hess_f, idx_gamma, idx_gamma, w_info);
+        if (use_davidson) {
+            _mat_add(hess_f, idx_gamma, idx_eta, k_half * i_de);
+            _mat_add(hess_f, idx_eta, idx_gamma, k_half * i_de);
+            _mat_add(hess_f, idx_eta, idx_eta, i_ee);
+        }
+    }
+
+    let cov = invert_matrix(hess_f);
+    let estimates: map<string, EloEstimate> = {};
+    let ui = 0;
+    while (ui < m) {
+        let name = ratable.at(ui) ?? "";
+        let r_u = x.at(ui) ?? 500.0;
+        let var_total = if let hinv: float[][] = cov {
+            let diag_var = (hinv.at(ui) ?? []).at(ui) ?? 0.0;
+            let anchor_var = 0.0;
+            if let ses: map<string, float> = anchor_ses {
+                let row_inv = hinv.at(ui) ?? [];
+                let ja = 0;
+                while (ja < na) {
+                    let aname = anchor_names.at(ja) ?? "";
+                    let se_a = ses.get(aname) ?? 0.0;
+                    if (se_a > 0.0) {
+                        // Compute sensitivity J_{ui, ja} = sum_l (H_xx^-1)_{ui, l} * (H_xA)_{l, ja}
+                        let sens = 0.0;
+                        let l = 0;
+                        while (l < dim) {
+                            sens += (row_inv.at(l) ?? 0.0) * ((h_xa.at(l) ?? []).at(ja) ?? 0.0);
+                            l += 1;
+                        }
+                        anchor_var += sens * sens * se_a * se_a;
+                    }
+                    ja += 1;
+                }
+            }
+            if (diag_var > 0.0) {
+                diag_var + anchor_var
+            } else {
+                0.0
+            }
+        } else {
+            0.0
+        };
+        let se = if (var_total > 0.0) {
+            var_total.sqrt()
+        } else {
+            0.0
+        };
+        estimates.set(name, EloEstimate {
             elo: r_u,
             ci_low: r_u - 1.96 * se,
             ci_high: r_u + 1.96 * se,
-            games: g_count,
+            games: game_counts.get(name) ?? 0,
         });
+        ui += 1;
     }
     estimates
 }
@@ -625,11 +1112,22 @@ function resolve_fixed_anchors(logs: root.game.GameLog[]) -> map<string, float> 
     fixed
 }
 
-// Jointly solve Chess960 Elo ratings for all LLMs across both LLM-vs-Anchor
-// and LLM-vs-LLM head-to-head games.
-function fit_all_llm_elos(logs: root.game.GameLog[]) -> map<string, EloEstimate> throws never {
-    let fixed = resolve_fixed_anchors(logs);
-    fit_bradley_terry(logs, fixed)
+// Jointly solve relative Chess960 Elo ratings for all LLMs across LLM-vs-Anchor
+// and LLM-vs-LLM games. Excludes standard-chess control (#518) by default so
+// opening memorization never contaminates Chess960 Elo.
+function fit_all_llm_elos(
+    logs: root.game.GameLog[],
+    exclude_control_518: bool = true,
+    exclude_forfeits: bool = false,
+) -> map<string, EloEstimate> throws never {
+    let filtered = logs.filter((g) -> {
+        let keep_pos = !exclude_control_518 || g.position_id != 518;
+        let keep_forf = !exclude_forfeits || g.forfeited_by == null;
+        keep_pos && keep_forf
+    });
+    let fixed = resolve_fixed_anchors(filtered);
+    let ses = load_calibrated_anchor_ses();
+    fit_bradley_terry(filtered, fixed, anchor_ses = ses)
 }
 
 // Stratified 40-position Chess960 suite + #518 standard-chess control (41 total).
@@ -884,6 +1382,7 @@ function summarize(
     kind: root.game.PlayerKind,
     logs: root.game.GameLog[],
     elo_override: EloEstimate? = null,
+    elo_no_forfeits_override: float? = null,
 ) -> ModelSummary {
     let entries = perspectives_for(name, logs);
     let games = entries.length();
@@ -910,6 +1409,13 @@ function summarize(
             ci_high: null,
             games: games,
         }
+    };
+    let elo_nf = if (elo_no_forfeits_override != null) {
+        elo_no_forfeits_override
+    } else if (kind == "llm") {
+        fit_all_llm_elos(logs, exclude_forfeits = true).get(name)?.elo
+    } else {
+        elo.elo
     };
     let denom = if (games > 0) { games * 1.0 } else { 1.0 };
     let total_tokens = acc.in_tok + acc.out_tok;
@@ -989,6 +1495,7 @@ function summarize(
         elo: elo.elo,
         elo_ci_low: elo.ci_low,
         elo_ci_high: elo.ci_high,
+        elo_no_forfeits: elo_nf,
     }
 }
 
@@ -1123,6 +1630,10 @@ function _mock_log(
         pgn: "",
         python_chess_version: "1.11.2",
         stockfish_name: "Stockfish 19",
+        white_protocol: null,
+        black_protocol: null,
+        temperature: null,
+        max_tokens: null,
     }
 }
 
@@ -1221,14 +1732,24 @@ test "summarize splits 960 vs 518, ignores opponent forfeits, and handles self-p
             "checkmate",
             null,
         ),
+        _mock_log(
+            97,
+            "model-a",
+            "llm",
+            "Random",
+            "random",
+            "white",
+            "checkmate",
+            null,
+        ),
     ];
     let s = summarize("model-a", "llm", logs);
-    assert.equal(s.games, 2);
-    assert.equal(s.wins, 1);
+    assert.equal(s.games, 3);
+    assert.equal(s.wins, 2);
     assert.equal(s.losses, 1);
     assert.approx_equal(s.completion_rate, 100.0, 0.01);
     assert.approx_equal(s.control_518_score_pct ?? -1.0, 100.0, 0.01);
-    assert.approx_equal(s.chess960_score_pct ?? -1.0, 0.0, 0.01);
+    assert.approx_equal(s.chess960_score_pct ?? -1.0, 50.0, 0.01);
     assert.is_true(s.elo != null);
 
     let self_logs = [
@@ -1363,6 +1884,10 @@ test "normalized_input_tokens strips injected prompt overhead without altering c
         pgn: "",
         python_chess_version: "1.11.2",
         stockfish_name: "test",
+        white_protocol: null,
+        black_protocol: null,
+        temperature: null,
+        max_tokens: null,
     };
     assert.equal(normalized_input_tokens(clean, "white"), 6500);
 
@@ -1407,6 +1932,11 @@ test "normalized_input_tokens strips injected prompt overhead without altering c
                         output_tokens: 15,
                         reasoning_tokens: 0,
                         latency_ms: 200,
+                        plan: null,
+                        raw_output: null,
+                        finish_reason: null,
+                        cached_input_tokens: null,
+                        resolved_model: null,
                     },
                     root.game.DialogStep {
                         turn: 2,
@@ -1418,6 +1948,11 @@ test "normalized_input_tokens strips injected prompt overhead without altering c
                         output_tokens: 25,
                         reasoning_tokens: 0,
                         latency_ms: 300,
+                        plan: null,
+                        raw_output: null,
+                        finish_reason: null,
+                        cached_input_tokens: null,
+                        resolved_model: null,
                     },
                 ],
             },
@@ -1441,9 +1976,124 @@ test "normalized_input_tokens strips injected prompt overhead without altering c
         pgn: "",
         python_chess_version: "1.11.2",
         stockfish_name: "test",
+        white_protocol: null,
+        black_protocol: null,
+        temperature: null,
+        max_tokens: null,
     };
     // min turn input is 2420 -> overhead = 2000/turn -> 26500 - 10 * 2000 = 6500
     assert.equal(normalized_input_tokens(bloated, "white"), 6500);
     let cost = estimate_cost_usd("mistral/mistral-medium-3.5", 6500, 1000) ?? -1.0;
     assert.approx_equal(cost, 0.0046, 0.0001)
+}
+
+test "full-Hessian CIs propagate indirect Swiss & anchor uncertainty and exclude #518" {
+    let logs = [
+        _mock_log(
+            0,
+            "model-a",
+            "llm",
+            "FSF-Elo1000-100ms",
+            "engine",
+            "white",
+            "checkmate",
+            null,
+        ),
+        _mock_log(
+            0,
+            "FSF-Elo1000-100ms",
+            "engine",
+            "model-a",
+            "llm",
+            "white",
+            "checkmate",
+            null,
+        ),
+        _mock_log(
+            97,
+            "model-a",
+            "llm",
+            "FSF-Elo1000-100ms",
+            "engine",
+            "draw",
+            "stalemate",
+            null,
+        ),
+        _mock_log(
+            97,
+            "FSF-Elo1000-100ms",
+            "engine",
+            "model-a",
+            "llm",
+            "draw",
+            "stalemate",
+            null,
+        ),
+        // model-b only connects to anchor via model-a (Swiss chain)
+        _mock_log(
+            194,
+            "model-b",
+            "llm",
+            "model-a",
+            "llm",
+            "white",
+            "checkmate",
+            null,
+        ),
+        _mock_log(
+            194,
+            "model-a",
+            "llm",
+            "model-b",
+            "llm",
+            "white",
+            "checkmate",
+            null,
+        ),
+        // #518 games should be excluded from Chess960 Elo by fit_all_llm_elos
+        _mock_log(
+            518,
+            "model-b",
+            "llm",
+            "FSF-Elo1000-100ms",
+            "engine",
+            "white",
+            "checkmate",
+            null,
+        ),
+        _mock_log(
+            518,
+            "FSF-Elo1000-100ms",
+            "engine",
+            "model-b",
+            "llm",
+            "black",
+            "checkmate",
+            null,
+        ),
+    ];
+    let fixed: map<string, float> = { "FSF-Elo1000-100ms": 1000.0 };
+    let no_se = fit_bradley_terry(logs.filter((g) -> { g.position_id != 518 }), fixed);
+    let with_se = fit_bradley_terry(
+        logs.filter((g) -> { g.position_id != 518 }),
+        fixed,
+        anchor_ses = { "FSF-Elo1000-100ms": 80.0 },
+    );
+
+    let a0 = no_se.get("model-a");
+    let b0 = no_se.get("model-b");
+    let a1 = with_se.get("model-a");
+    let w_a0 = (a0?.ci_high ?? 0.0) - (a0?.ci_low ?? 0.0);
+    let w_b0 = (b0?.ci_high ?? 0.0) - (b0?.ci_low ?? 0.0);
+    let w_a1 = (a1?.ci_high ?? 0.0) - (a1?.ci_low ?? 0.0);
+
+    // Indirectly anchored model-b must have strictly wider CI than directly anchored model-a,
+    // and propagating anchor SE=80 must strictly widen model-a's CI.
+    assert.is_true(w_b0 > w_a0);
+    assert.is_true(w_a1 > w_a0 + 40.0);
+
+    // Excluding #518 keeps model-b near 1000 (not boosted by its two #518 wins).
+    let eb_960 = fit_all_llm_elos(logs, exclude_control_518 = true).get("model-b")?.elo ?? 0.0;
+    let eb_all = fit_all_llm_elos(logs, exclude_control_518 = false).get("model-b")?.elo ?? 0.0;
+    assert.is_true(eb_all > eb_960 + 80.0)
 }
