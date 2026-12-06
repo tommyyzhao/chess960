@@ -1032,7 +1032,7 @@
         <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
         <h2 id="thinking-headline">Elevated reasoning effort trends higher in Chess960 Elo</h2>
         <p>
-          Two model families were evaluated at lower vs. higher reasoning settings under the same protocol. Point estimates rise with effort while illegal-move mistakes fall, though 95% confidence intervals still overlap at current sample sizes.
+          Three model families (Anthropic Haiku 5.5, OpenAI GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. Point estimates rise with effort — and on GPT-OSS 120B (high), non-forfeit chess strength jumps to 794 Elo even as 32k-token overthinking forfeits pull overall Elo down to 336.
         </p>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
@@ -1212,6 +1212,8 @@
       } else if (stripped.endsWith("-thinking")) {
         core = stripped.slice(0, -"-thinking".length);
         effort = "thinking";
+      } else if (core.toLowerCase() === "gpt-oss-120b") {
+        effort = "medium";
       }
 
       const map = {
@@ -1660,11 +1662,16 @@
         if (!families.has(info.familyKey)) families.set(info.familyKey, []);
         families.get(info.familyKey).push({ m, info });
       }
+      const effortOrder = { low: 1, standard: 2, medium: 2, thinking: 3, high: 3, max: 4 };
       const pairs = [];
       for (const list of families.values()) {
         if (list.length >= 2) {
-          list.sort((a, b) => a.m.elo - b.m.elo);
-          pairs.push({ low: list[0], high: list[list.length - 1] });
+          list.sort((a, b) => (effortOrder[a.info.effort] || 2) - (effortOrder[b.info.effort] || 2));
+          pairs.push({
+            low: list[0],
+            mid: list.length >= 3 ? list[1] : null,
+            high: list[list.length - 1],
+          });
         }
       }
       pairs.sort((a, b) => (b.high.m.elo - b.low.m.elo) - (a.high.m.elo - a.low.m.elo));
@@ -1738,9 +1745,11 @@
 
         const mLow = pr.low.m.mistakes_per_game;
         const mHigh = pr.high.m.mistakes_per_game;
-        const subNote = mLow > mHigh + 0.5
-          ? `mistakes ${mLow.toFixed(1)} → ${mHigh.toFixed(1)}/g`
-          : `${fmtUsd(pr.low.m.avg_cost_usd_per_game, 3)} → ${fmtUsd(pr.high.m.avg_cost_usd_per_game, 3)}/g`;
+        const subNote = pr.high.m.completion_rate < 90 && pr.high.m.elo_no_forfeits != null
+          ? `high: ${Math.round(pr.high.m.completion_rate)}% comp. (${Math.round(pr.high.m.elo_no_forfeits)} excl. forf.)`
+          : mLow > mHigh + 0.5
+            ? `mistakes ${mLow.toFixed(1)} → ${mHigh.toFixed(1)}/g`
+            : `${fmtUsd(pr.low.m.avg_cost_usd_per_game, 3)} → ${fmtUsd(pr.high.m.avg_cost_usd_per_game, 3)}/g`;
         svg.appendChild(svgEl("text", {
           x: padL - 16, y: y + 15, "text-anchor": "end",
           "font-family": "var(--mono)", "font-size": 10.5, fill: "#858179",
@@ -1752,6 +1761,18 @@
           stroke: "#C83E2B", "stroke-width": 2.4,
           "marker-end": "url(#arrow-accent)",
         }));
+
+        // Optional medium waypoint dot (e.g. GPT-OSS 120B low -> medium -> high)
+        if (pr.mid) {
+          const xm = sx(pr.mid.m.elo);
+          svg.appendChild(svgEl("circle", {
+            cx: xm, cy: y, r: 5, fill: "#FAF8F4", stroke: "#C83E2B", "stroke-width": 1.8,
+          }));
+          svg.appendChild(svgEl("text", {
+            x: xm, y: y + 34, "text-anchor": "middle",
+            "font-family": "var(--mono)", "font-size": 10, fill: "#858179",
+          }, `${pr.mid.info.effort} · ${Math.round(pr.mid.m.elo)} (100% comp.)`));
+        }
 
         // Hollow start dot (base/low)
         svg.appendChild(svgEl("circle", {
@@ -1773,10 +1794,13 @@
 
         // Centered +Δ Elo annotation above arrow
         const midX = (x1 + x2) / 2;
+        const deltaLbl = pr.high.m.completion_rate < 90 && pr.high.m.elo_no_forfeits != null
+          ? `+${dElo} overall / +${Math.round(pr.high.m.elo_no_forfeits - pr.low.m.elo)} excl. forf. (${dCostStr})`
+          : `+${dElo} Elo (${dCostStr})`;
         svg.appendChild(svgEl("text", {
           x: midX, y: y - 13, "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 12.5, "font-weight": 700, fill: "#C83E2B",
-        }, `+${dElo} Elo (${dCostStr})`));
+          "font-family": "var(--mono)", "font-size": 12, "font-weight": 700, fill: "#C83E2B",
+        }, deltaLbl));
       });
 
       // Bottom Elo scale ticks
@@ -1806,7 +1830,7 @@
       const padB = 46;
 
       const isV3 = (p.schema_version || 2) >= 3;
-      const minCost = isV3 ? 0.04 : 0.015;
+      const minCost = isV3 ? 0.02 : 0.015;
       const maxCost = isV3 ? 0.85 : 0.55;
       const minLog = Math.log10(minCost);
       const maxLog = Math.log10(maxCost);
@@ -1854,7 +1878,7 @@
       }
 
       // Log X-axis ticks
-      const xTicks = isV3 ? [0.05, 0.10, 0.20, 0.40, 0.75] : [0.02, 0.05, 0.10, 0.20, 0.40];
+      const xTicks = isV3 ? [0.025, 0.05, 0.10, 0.20, 0.40, 0.75] : [0.02, 0.05, 0.10, 0.20, 0.40];
       for (const c of xTicks) {
         const x = sx(c);
         svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#F0ECE4", "stroke-width": 1 }));
@@ -1940,8 +1964,14 @@
         if (info.familyKey === "claude-haiku-5-5") {
           return { x: cx + 10, y: cy + 4, anchor: "start" };
         }
+        if (info.familyKey === "gpt-oss-120b" && info.effort === "low") {
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
+        }
+        if (info.familyKey === "gpt-oss-120b" && info.effort === "high") {
+          return { x: cx + 10, y: cy + 14, anchor: "start" };
+        }
         if (info.familyKey === "gpt-oss-120b") {
-          return { x: cx - 10, y: cy - 10, anchor: "end" };
+          return { x: cx + 10, y: cy - 8, anchor: "start" };
         }
         if (info.familyKey === "gpt-6-luna" && info.effort === "high") {
           return { x: cx + 10, y: cy + 4, anchor: "start" };

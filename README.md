@@ -6,17 +6,21 @@ A reproducible **Chess960 (Fischer Random)** LLM benchmark built in [BAML v1](ht
 
 ## Key Findings
 
-### 1. Protocol v3 Swiss Leaderboard (83 games, fixed-node 10k anchors)
+### 1. Protocol v3 Swiss Leaderboard (111 games, fixed-node 10k anchors)
 All ratings are fitted via **joint Davidson-Bradley-Terry MLE** (modeling draws and White color advantage) over Chess960 games only (`#518` excluded), pinned to `Stockfish-Elo1320-10000n = 1320` as an internal relative scale, with **full-Hessian + anchor-calibration-SE 95% CIs** from 560 fixed-node calibration games across 20 non-`#518` Chess960 starts.
 
-| Rank | Model | Games | W–D–L | Comp. | Relative Chess960 Elo | 95% CI | Est. $/Game | Turns/Ply |
-|---:|---|---:|---|---:|---:|---|---:|---:|
-| 1 | **Claude Sonnet 5.5 (low)** | 20 | 14–2–4 | 100% | **1,085** | `[795, 1376]` | $0.48 | 1.01 |
-| 2 | **Claude Haiku 5.5 (high)** | 20 | 14–4–2 | 100% | **984** | `[678, 1289]` | $0.56 | 1.00 |
-| 3 | **Claude Haiku 5.5 (low)** | 26 | 12–1–13 | 100% | **659** | `[422, 896]` | $0.24 | 1.00 |
-| 4 | **GPT-OSS 120B** | 14 | 2–4–8 | 100% | **398** | `[87, 709]` | $0.11 | 1.01 |
-| 5 | **GPT-6 Luna (high)** | 18 | 4–8–6 | 100% | **398** | `[77, 718]` | $0.17 | 1.00 |
-| 6 | **GPT-6 Luna (low)** | 18 | 1–8–9 | 100% | **227** | `[-109, 562]` | $0.06 | 1.00 |
+| Rank | Model | Games | W–D–L | Comp. | Relative Chess960 Elo | 95% CI | Excl. Forfeits | Est. $/Game | Turns/Ply |
+|---:|---|---:|---|---:|---:|---|---:|---:|---:|
+| 1 | **Claude Sonnet 5.5 (low)** | 20 | 14–2–4 | 100% | **1,062** | `[771, 1353]` | 1,087 | $0.48 | 1.01 |
+| 2 | **Claude Haiku 5.5 (high)** | 20 | 14–4–2 | 100% | **962** | `[663, 1261]` | 1,001 | $0.56 | 1.00 |
+| 3 | **Claude Haiku 5.5 (low)** | 30 | 13–2–15 | 100% | **586** | `[361, 811]` | 612 | $0.23 | 1.00 |
+| 4 | **GPT-6 Luna (high)** | 24 | 6–11–7 | 100% | **452** | `[198, 706]` | 516 | $0.16 | 1.00 |
+| 5 | **GPT-OSS 120B (medium)** | 18 | 3–5–10 | 100% | **346** | `[66, 626]` | 342 | $0.10 | 1.01 |
+| 6 | **GPT-OSS 120B (high)** | 12 | 4–1–7 | 50% | **336** | `[32, 641]` | **794** | $0.26 | 1.17 |
+| 7 | **GPT-6 Luna (low)** | 24 | 5–10–9 | 100% | **319** | `[43, 595]` | 352 | $0.06 | 1.00 |
+| 8 | **GPT-OSS 120B (low)** | 12 | 1–4–7 | 75% | **108** | `[-243, 459]` | 217 | $0.03 | 1.04 |
+
+- **Overthinking collapse on `GPT-OSS 120B (high)`:** Pure chess strength (`Elo excl. forfeits`) jumps monotonically across `low` (`217`) → `medium` (`342`) → `high` (`794`, surpassing `Haiku 5.5 (low)` and `GPT-6 Luna (high)`). However, at `high` effort the model hits the `32,768` token cap inside internal reasoning without emitting JSON in 50% of games, pulling its overall Elo down to `336`.
 
 ### 2. Within-Model 3×4 Factorial Harness Study (72 paired games, Stockfish depth-14 WPL)
 Four models (`Claude Sonnet 5.5 (low)`, `Claude Haiku 5.5 (low)`, `GPT-6 Luna (low)`, `GPT-OSS 120B`) played identical Chess960 starts (`#0, #240, #600`), colors, and fixed-node opponent (`FSF-Elo800-10000n`) across three harnesses:
