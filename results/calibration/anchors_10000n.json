@@ -1,0 +1,118 @@
+{
+  "generated_at_utc": "2026-12-06T01:16:59.149758Z",
+  "reference_anchor": "Stockfish-Elo1320-10000n",
+  "reference_elo": 1320.0,
+  "total_games": 560,
+  "positions": [
+    0,
+    48,
+    97,
+    145,
+    194,
+    242,
+    291,
+    339,
+    388,
+    436,
+    485,
+    560,
+    608,
+    656,
+    704,
+    752,
+    800,
+    848,
+    896,
+    959
+  ],
+  "anchors": [
+    {
+      "name": "Random",
+      "elo": -131.60229396227425,
+      "ci_low": -449.9947787984028,
+      "ci_high": 186.79019087385433,
+      "games": 40,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo600-10000n",
+      "elo": 165.98847507267888,
+      "ci_low": -111.1522267216915,
+      "ci_high": 443.1291768670493,
+      "games": 80,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo700-10000n",
+      "elo": 297.437487199353,
+      "ci_low": 51.27996577167187,
+      "ci_high": 543.5950086270341,
+      "games": 80,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo800-10000n",
+      "elo": 477.7800733300506,
+      "ci_low": 270.779654604454,
+      "ci_high": 684.7804920556472,
+      "games": 120,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo850-10000n",
+      "elo": 721.8819105928768,
+      "ci_low": 529.4227588100337,
+      "ci_high": 914.34106237572,
+      "games": 80,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo900-10000n",
+      "elo": 910.5548915915459,
+      "ci_low": 757.6133336531587,
+      "ci_high": 1063.4964495299332,
+      "games": 160,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo1050-10000n",
+      "elo": 921.4154021770645,
+      "ci_low": 768.7582484683712,
+      "ci_high": 1074.0725558857578,
+      "games": 80,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo1200-10000n",
+      "elo": 1030.08168258602,
+      "ci_low": 915.4479276235586,
+      "ci_high": 1144.7154375484813,
+      "games": 160,
+      "is_reference": false
+    },
+    {
+      "name": "FSF-Elo1500-10000n",
+      "elo": 1271.3016759440277,
+      "ci_low": 1177.825939446268,
+      "ci_high": 1364.7774124417874,
+      "games": 120,
+      "is_reference": false
+    },
+    {
+      "name": "Stockfish-Elo1320-10000n",
+      "elo": 1320.0,
+      "ci_low": null,
+      "ci_high": null,
+      "games": 120,
+      "is_reference": true
+    },
+    {
+      "name": "Stockfish-Elo1600-10000n",
+      "elo": 1602.8713327663493,
+      "ci_low": 1485.1283053027892,
+      "ci_high": 1720.6143602299094,
+      "games": 80,
+      "is_reference": false
+    }
+  ]
+}

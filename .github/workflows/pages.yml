@@ -28,8 +28,9 @@ jobs:
         run: |
           mkdir -p _site/dataset
           cp leaderboard/index.html leaderboard/data.json leaderboard/data.js _site/
-          cp results/games.jsonl results/plies.jsonl results/manifest.json results/positions.json _site/dataset/
-          cp results/calibration/anchors.json _site/dataset/
+          cp results/games_v3.jsonl results/games.jsonl results/plies.jsonl results/manifest.json results/positions.json _site/dataset/
+          cp results/calibration/anchors.json results/calibration/anchors_10000n.json _site/dataset/
+          cp results/factorial/summary.json _site/dataset/factorial_summary.json
           touch _site/.nojekyll
 
       - name: Setup Pages

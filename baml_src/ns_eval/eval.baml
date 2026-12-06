@@ -5,6 +5,7 @@
 const RANDOM_ELO = 250.0;
 const CALIBRATION_DIR = "results/calibration";
 const CALIBRATION_ANCHORS_PATH = "results/calibration/anchors.json";
+const CALIBRATION_ANCHORS_10KN_PATH = "results/calibration/anchors_10000n.json";
 
 // Fallback Stockfish-19 skill-level anchors (Level 0..20) used only when an
 // anchor is not present in results/calibration/anchors.json.
@@ -203,6 +204,15 @@ function model_price_per_million(base_model: string) -> (float, float)? throws n
     if (m.includes("gpt-6-luna") || m.includes("gpt-4o-mini")) {
         return (0.25, 2.00);
     }
+    if (m.includes("gpt-oss-120b")) {
+        return (0.15, 0.60);
+    }
+    if (m.includes("qwen-3.8") || m.includes("qwen3.8")) {
+        return (0.20, 0.80);
+    }
+    if (m.includes("mimo")) {
+        return (0.10, 0.40);
+    }
     if (m.includes("haiku")) {
         return (0.80, 4.00);
     }
@@ -284,56 +294,55 @@ function default_anchor_elo(name: string) -> float? {
     null
 }
 
-// Load empirically calibrated Chess960 anchor Elos from results/calibration/anchors.json.
-function load_calibrated_anchors() -> map<string, float> throws never {
-    let out: map<string, float> = {};
-    let exists = baml.fs.exists(CALIBRATION_ANCHORS_PATH) catch (e) {
+function _load_anchor_report(path: string) -> CalibrationReport? throws never {
+    let exists = baml.fs.exists(path) catch (e) {
         baml.errors.Io => false,
     };
     if (!exists) {
-        return out;
+        return null;
     }
-    let text = baml.fs.read(CALIBRATION_ANCHORS_PATH) catch (e) {
-        baml.errors.Io => return out,
-        baml.errors.ParseError => return out,
+    let text = baml.fs.read(path) catch (e) {
+        baml.errors.Io => return null,
+        baml.errors.ParseError => return null,
     };
-    let report = baml.json.decode<CalibrationReport>(text) catch (e) {
-        baml.json.ParseError => return out,
-        baml.json.DecodeError => return out,
-    };
-    for (let a in report.anchors) {
-        out.set(a.name, a.elo);
+    baml.json.decode<CalibrationReport>(text) catch (e) {
+        baml.json.ParseError => null,
+        baml.json.DecodeError => null,
+    }
+}
+
+// Load empirically calibrated Chess960 anchor Elos from both legacy 100ms
+// (anchors.json) and fixed-node 10000n (anchors_10000n.json) calibration files.
+// Fixed-node values take precedence for shared names (e.g. Random).
+function load_calibrated_anchors() -> map<string, float> throws never {
+    let out: map<string, float> = {};
+    for (let path in [CALIBRATION_ANCHORS_PATH, CALIBRATION_ANCHORS_10KN_PATH]) {
+        if let report: CalibrationReport = _load_anchor_report(path) {
+            for (let a in report.anchors) {
+                out.set(a.name, a.elo);
+            }
+        }
     }
     out
 }
 
-// Load calibrated anchor standard errors (from 95% CIs in anchors.json) so LLM
+// Load calibrated anchor standard errors (from 95% CIs in anchors*.json) so LLM
 // CIs propagate anchor calibration uncertainty rather than treating anchors as exact.
 function load_calibrated_anchor_ses() -> map<string, float> throws never {
     let out: map<string, float> = {};
-    let exists = baml.fs.exists(CALIBRATION_ANCHORS_PATH) catch (e) {
-        baml.errors.Io => false,
-    };
-    if (!exists) {
-        return out;
-    }
-    let text = baml.fs.read(CALIBRATION_ANCHORS_PATH) catch (e) {
-        baml.errors.Io => return out,
-        baml.errors.ParseError => return out,
-    };
-    let report = baml.json.decode<CalibrationReport>(text) catch (e) {
-        baml.json.ParseError => return out,
-        baml.json.DecodeError => return out,
-    };
-    for (let a in report.anchors) {
-        if (a.is_reference) {
-            out.set(a.name, 0.0);
-        } else if (a.ci_low != null && a.ci_high != null) {
-            let lo = a.ci_low ?? a.elo;
-            let hi = a.ci_high ?? a.elo;
-            let se = (hi - lo) / (2.0 * 1.96);
-            if (se > 0.0) {
-                out.set(a.name, se);
+    for (let path in [CALIBRATION_ANCHORS_PATH, CALIBRATION_ANCHORS_10KN_PATH]) {
+        if let report: CalibrationReport = _load_anchor_report(path) {
+            for (let a in report.anchors) {
+                if (a.is_reference) {
+                    out.set(a.name, 0.0);
+                } else if (a.ci_low != null && a.ci_high != null) {
+                    let lo = a.ci_low ?? a.elo;
+                    let hi = a.ci_high ?? a.elo;
+                    let se = (hi - lo) / (2.0 * 1.96);
+                    if (se > 0.0) {
+                        out.set(a.name, se);
+                    }
+                }
             }
         }
     }

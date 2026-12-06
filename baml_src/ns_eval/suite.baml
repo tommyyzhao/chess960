@@ -6,6 +6,7 @@
 const RESULTS_DIR = "results";
 const GAMES_DIR = "results/games";
 const GAMES_V3_DIR = "results/games_v3";
+const FACTORIAL_DIR = "results/factorial";
 
 // Produce a safe, flat, collision-resistant filename component for arbitrary
 // model slugs (which may contain "/", ":", "(", ")", spaces, or "..").
@@ -417,14 +418,21 @@ function swiss_pair_round(
 }
 
 // Pick the calibrated Fairy-Stockfish UCI_Elo rung closest to `target_elo`.
-function nearest_fsf_uci_elo(target_elo: float, calibrated: map<string, float>) -> int
-    throws never
-{
-    let rungs: int[] = [600, 800, 900, 1200, 1500];
+function nearest_fsf_uci_elo(
+    target_elo: float,
+    calibrated: map<string, float>,
+    nodes: int? = null,
+) -> int throws never {
+    let rungs: int[] = if (nodes != null) {
+        [600, 700, 800, 850, 900, 1050, 1200, 1500]
+    } else {
+        [600, 800, 900, 1200, 1500]
+    };
+    let budget = if let n: int = nodes { `${n}n` } else { "100ms" };
     let best_uci = 800;
     let best_dist = 999999.0;
     for (let uci in rungs) {
-        let name = `FSF-Elo${uci}-100ms`;
+        let name = `FSF-Elo${uci}-${budget}`;
         let rating = anchor_elo(name, calibrated = calibrated) ?? (uci * 1.0);
         let dist = (rating - target_elo).abs();
         if (dist < best_dist) {
@@ -544,7 +552,7 @@ function run_swiss(
         let pair_idx = 0;
         while (have < min_anchor_games) {
             let est_elo = current_elos.get(m)?.elo ?? 500.0;
-            let uci_elo = nearest_fsf_uci_elo(est_elo, calibrated);
+            let uci_elo = nearest_fsf_uci_elo(est_elo, calibrated, nodes = anchor_nodes);
             let eng: root.game.Player = root.game.EnginePlayer.fairy(
                 uci_elo,
                 movetime_ms = anchor_mt,
@@ -633,6 +641,102 @@ function run_swiss_v3(
         protocol = "v3",
         anchor_nodes = anchor_nodes,
     )
+}
+
+// Pre-registered within-model factorial runner: evaluates the EXACT same models,
+// Chess960 positions, colors, and fixed-node anchors across protocols
+// (`v2_3tool`, `v3_direct`, `v3_direct_cot`), writing each protocol to its own
+// resumable subdirectory under `results/factorial/<protocol>/`.
+function run_factorial(
+    models_csv: string,
+    protocols_csv: string = "v2_3tool,v3_direct,v3_direct_cot",
+    positions_csv: string = "0,240,600,840",
+    anchor_elos_csv: string = "850",
+    anchor_nodes: int? = DEFAULT_ANCHOR_NODES,
+    concurrency: int = 4,
+    force: bool = false,
+) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
+    let positions = parse_positions_csv(positions_csv);
+    let model_names = models_csv
+        .split(",")
+        .map((s) -> { s.trim() })
+        .filter((s) -> { s.length() > 0 });
+    let proto_names = protocols_csv
+        .split(",")
+        .map((s) -> { s.trim() })
+        .filter((s) -> { s.length() > 0 });
+    let anchor_elos: int[] = [];
+    for (let raw in anchor_elos_csv.split(",")) {
+        let tok = raw.trim();
+        if (tok.length() > 0) {
+            anchor_elos.push(baml.Int.parse(tok));
+        }
+    }
+    if (model_names.length() == 0 || proto_names.length() == 0 || anchor_elos.length() == 0) {
+        throw baml.errors.InvalidArgument {
+            message: "run_factorial requires non-empty models_csv, protocols_csv, and anchor_elos_csv",
+        };
+    }
+
+    let anchor_mt = if (anchor_nodes != null) { 0 } else { 100 };
+    let total_done = 0;
+    let total_planned = 0;
+
+    for (let p_raw in proto_names) {
+        let proto: root.game.LlmProtocol = if (p_raw == "v2_3tool") {
+            "v2_3tool"
+        } else if (p_raw == "v3_direct") {
+            "v3_direct"
+        } else if (p_raw == "v3_direct_cot") {
+            "v3_direct_cot"
+        } else {
+            throw baml.errors.InvalidArgument {
+                message: `unknown factorial protocol: ${p_raw}`,
+            };
+        };
+        let schema = if (proto == "v2_3tool") {
+            root.game.GAME_LOG_SCHEMA_VERSION
+        } else {
+            root.game.PROTOCOL_V3_SCHEMA_VERSION
+        };
+        let out_dir = `${FACTORIAL_DIR}/${p_raw}`;
+
+        let tasks: _MatchTask[] = [];
+        for (let pos in positions) {
+            for (let uci_elo in anchor_elos) {
+                let eng: root.game.Player = root.game.EnginePlayer.fairy(
+                    uci_elo,
+                    movetime_ms = anchor_mt,
+                    nodes = anchor_nodes,
+                );
+                for (let m in model_names) {
+                    let llm: root.game.Player =
+                        root.game.LlmPlayer.with_protocol(m, root.agents.gateway_client(m), proto);
+                    tasks.push(_MatchTask {
+                        position_id: pos,
+                        white: llm,
+                        black: eng,
+                    });
+                    tasks.push(_MatchTask {
+                        position_id: pos,
+                        white: eng,
+                        black: llm,
+                    });
+                }
+            }
+        }
+        total_planned += tasks.length();
+        let logs = execute_tasks(
+            tasks,
+            concurrency,
+            force,
+            games_dir = out_dir,
+            schema_version = schema,
+        );
+        total_done += logs.length();
+    }
+
+    `factorial finished: ${total_done}/${total_planned} games across ${model_names.length()} models x ${proto_names.length()} protocols in ${FACTORIAL_DIR}/`
 }
 
 // Summarize all Protocol v3 games in results/games_v3/ using the calibrated Chess960 anchor ladder.

@@ -281,6 +281,18 @@ class LlmPlayer {
         }
     }
 
+    function with_protocol(
+        model_name: string,
+        llm_client: ai.Client,
+        protocol: LlmProtocol,
+    ) -> Self {
+        LlmPlayer {
+            model_name: model_name,
+            client: llm_client,
+            protocol: protocol,
+        }
+    }
+
     implements Player {
         function name(self) -> string {
             self.model_name
@@ -1363,6 +1375,25 @@ function play_game(
         _ => null,
     };
     let has_llm = white.kind() == "llm" || black.kind() == "llm";
+    let recorded_temp: float? = if (!has_llm) {
+        null
+    } else {
+        let w_ok = if (white.kind() == "llm") {
+            root.agents.supports_explicit_temperature(white.name())
+        } else {
+            true
+        };
+        let b_ok = if (black.kind() == "llm") {
+            root.agents.supports_explicit_temperature(black.name())
+        } else {
+            true
+        };
+        if (w_ok && b_ok) {
+            root.agents.GATEWAY_TEMPERATURE
+        } else {
+            null
+        }
+    };
 
     GameLog {
         schema_version: schema_version,
@@ -1399,11 +1430,7 @@ function play_game(
         stockfish_name: version.stockfish_name,
         white_protocol: white_protocol,
         black_protocol: black_protocol,
-        temperature: if (has_llm) {
-            root.agents.GATEWAY_TEMPERATURE
-        } else {
-            null
-        },
+        temperature: recorded_temp,
         max_tokens: if (has_llm) {
             root.agents.GATEWAY_MAX_TOKENS
         } else {

@@ -1,76 +1,71 @@
-# Chess960 LLM Leaderboard
+# Chess960 LLM Benchmark
 
-A ground-up rewrite of [llm_chess](https://github.com/maxim-saplin/llm_chess)
-in [BAML v1](https://github.com/boundaryml/baml) (pinned to `0.26.0`), native to
-**Chess960** (Fischer Random) instead of standard chess. LLMs play through the
-original's faithful 3-action dialog — `get_current_board` / `get_legal_moves` /
-`make_move` (discriminated JSON actions, 10 dialog turns and 3 mistakes per ply)
-— from a stratified 40-position Chess960 suite plus position **#518 (standard
-chess)** as a memorization-gap control, as both colors, against Random
-(durability) and Stockfish in `UCI_Chess960` mode (Elo anchor).
+**Live leaderboard:** [tommyyzhao.github.io/chess960](https://tommyyzhao.github.io/chess960/)
 
-Design and research: see [PLAN.md](PLAN.md).
+A reproducible **Chess960 (Fischer Random)** LLM benchmark built in [BAML v1](https://github.com/boundaryml/baml) (`0.26.0`) with a deterministic `python-chess` + Stockfish/Fairy-Stockfish bridge (`Threads=1, Hash=64`, fixed `10,000`-node anchors). Shuffled starting back ranks neutralize memorized opening theory and force models to play from move one under strict Chess960 king-captures-rook castling UCI (`e1h1`, not `e1g1`).
+
+## Key Findings
+
+### 1. Protocol v3 Swiss Leaderboard (83 games, fixed-node 10k anchors)
+All ratings are fitted via **joint Davidson-Bradley-Terry MLE** (modeling draws and White color advantage) over Chess960 games only (`#518` excluded), pinned to `Stockfish-Elo1320-10000n = 1320` as an internal relative scale, with **full-Hessian + anchor-calibration-SE 95% CIs** from 560 fixed-node calibration games across 20 non-`#518` Chess960 starts.
+
+| Rank | Model | Games | W–D–L | Comp. | Relative Chess960 Elo | 95% CI | Est. $/Game | Turns/Ply |
+|---:|---|---:|---|---:|---:|---|---:|---:|
+| 1 | **Claude Sonnet 5.5 (low)** | 20 | 14–2–4 | 100% | **1,085** | `[795, 1376]` | $0.48 | 1.01 |
+| 2 | **Claude Haiku 5.5 (high)** | 20 | 14–4–2 | 100% | **984** | `[678, 1289]` | $0.56 | 1.00 |
+| 3 | **Claude Haiku 5.5 (low)** | 26 | 12–1–13 | 100% | **659** | `[422, 896]` | $0.24 | 1.00 |
+| 4 | **GPT-OSS 120B** | 14 | 2–4–8 | 100% | **398** | `[87, 709]` | $0.11 | 1.01 |
+| 5 | **GPT-6 Luna (high)** | 18 | 4–8–6 | 100% | **398** | `[77, 718]` | $0.17 | 1.00 |
+| 6 | **GPT-6 Luna (low)** | 18 | 1–8–9 | 100% | **227** | `[-109, 562]` | $0.06 | 1.00 |
+
+### 2. Within-Model 3×4 Factorial Harness Study (72 paired games, Stockfish depth-14 WPL)
+Four models (`Claude Sonnet 5.5 (low)`, `Claude Haiku 5.5 (low)`, `GPT-6 Luna (low)`, `GPT-OSS 120B`) played identical Chess960 starts (`#0, #240, #600`), colors, and fixed-node opponent (`FSF-Elo800-10000n`) across three harnesses:
+
+| Protocol | Description | Games | Score | Comp. | 1st-Try Legal | Turns/Ply | Mean WPL | Med. CPL | Parse Err |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `v2_3tool` | Unbordered board · 3-tool loop | 24 | 75.0% | 100% | 98.63% | 2.21 | 0.0806 | 75.2 cp | 2 |
+| `v3_direct` | Bordered 2D board + legal moves · 1-turn JSON | 24 | 70.8% | 100% | **99.46%** | **1.01** | 0.0954 | **50.2 cp** | **0** |
+| `v3_direct_cot` | `v3_direct` + 1–2 sentence `plan` field | 24 | 75.0% | 100% | 98.96% | **1.01** | 0.0897 | 71.8 cp | 9 |
+
+- **`v3_direct` vs `v2_3tool`** (`n = 24` matched games): cuts turns/ply by **2.2×** (`-1.21`, 95% CI `[-1.39, -1.05]`, exact sign test `p < 10⁻⁶`, 24/24 paired games strictly faster), eliminates parse errors (`0` vs `2`), and drops median CPL (`75.2 → 50.2 cp`), with statistically indistinguishable game score (`-4.2 pp`, `p = 1.0`) and mean WPL (`+0.0148`, `p = 0.54`).
+- **`v3_direct_cot` vs `v3_direct`** (`n = 24` matched games): no statistically significant strength lift on already-reasoning models (`+4.2 pp`, `p = 0.69`; WPL `-0.0057`, `p = 0.84`), while adding 9 recoverable JSON-plan parse failures on `Sonnet 5.5`.
 
 ## Layout
 
-- `baml_src/` — the whole benchmark in BAML (namespaces = folders):
-  - `ns_game` — persistent JSON-lines bridge client (`ChessBridge`), `Player` interface (`RandomPlayer`, `EnginePlayer`, `LlmPlayer`), game loop, frozen v2 `GameLog` schema
-  - `ns_agents` — discriminated `DialogAction` protocol, `DialogTurn`, unified OpenAI-compatible `gateway_client`, deterministic `random_uci`
-  - `ns_eval` — stratified 41-position suite, MLE Elo + Fisher 95% CI, resumable & semaphore-bounded `run_llm_suite`
-  - `ns_leaderboard` — static export (`leaderboard/index.html`, `data.json`, `data.js`)
-- `bridge/` — the only non-BAML code: persistent python-chess/Stockfish stdio bridge ([protocol](bridge/protocol.md))
-- `results/` — repo-native scientific dataset ([dataset card](results/README.md)):
-  - `results/games/*.json` — canonical immutable v2 game logs (one file per game)
-  - `results/games.jsonl`, `results/manifest.json`, `results/positions.json` — derived queryable exports
-  - `results/archive_v1/` — historical pre-v2 logs kept for provenance only
-- `leaderboard/` — minimalist static + live-served dashboard (`index.html`, `data.json`, `data.js`)
+- `baml_src/` — benchmark implementation in BAML v1:
+  - `ns_game` — persistent JSON-lines bridge client (`ChessBridge`), `Player` interface, v2 & v3 game loops, full `on_event` token/error telemetry
+  - `ns_agents` — `DialogAction` (v2) & `DirectMove`/`DirectMoveWithPlan` (v3) schemas, unified OpenAI-compatible `gateway_client`
+  - `ns_eval` — 41-position stratified suite, Davidson-BT + color-advantage + full-Hessian + anchor-SE Elo solver, fixed-node calibration (`run_calibration`), Swiss (`run_swiss_v3`), and within-model factorial (`run_factorial`)
+  - `ns_leaderboard` — dataset verification (`verify_dataset`) and static export (`export_leaderboard`)
+- `bridge/` — persistent `python-chess` + Stockfish / Fairy-Stockfish stdio bridge (`Threads=1, Hash=64`, [protocol](bridge/protocol.md))
+- `scripts/analyze_study.py` — Stockfish 19 depth-14 WPL/CPL audit and paired bootstrap / exact sign tests
+- `results/` — immutable game logs and derived exports:
+  - `results/games_v3/` — 83 Protocol v3 Swiss games (`results/games_v3.jsonl`)
+  - `results/factorial/` — 72 paired within-model factorial games + `summary.json` + depth-14 `wpl_audit.json`
+  - `results/calibration/` — 560 fixed-node `10,000n` anchor calibration games (`anchors_10000n.json`) + legacy `100ms` calibration (`anchors.json`)
+  - `results/games/` — 134 legacy Protocol v2 archive games (`results/games.jsonl`)
+- `leaderboard/` — static editorial dashboard (`index.html`, `data.json`, `data.js`)
 
-## Setup
+## Setup & Reproduce
 
 ```bash
 brew install baml stockfish fairy-stockfish
 python3 -m venv bridge/.venv && bridge/.venv/bin/pip install chess==1.11.2
-baml check && baml test   # bridge + castling + repetition + dialog + Bradley-Terry tests (no LLM key needed)
-```
+baml check && baml test   # 26 offline unit + bridge + Davidson-BT tests
 
-LLM games use any OpenAI-compatible chat-completions endpoint via
-`openai.GenericClient` (non-streaming, retries, 180s timeout,
-`max_tokens = 16384`). Export `CHESS960_GATEWAY_KEY` before running LLM games
-and set `CHESS960_GATEWAY_URL` to your API endpoint (defaults to
-`https://openrouter.ai/api/v1`). Model arguments include the reasoning/thinking
-level in the model name so each effort setting receives its own independent
-Chess960 Elo rating.
+# Calibrate fixed-node 10,000-node Chess960 anchor ladder (zero API cost)
+baml run eval.run_calibration -- --positions_csv "0,48,97,145,194,242,291,339,388,436,485,560,608,656,704,752,800,848,896,959" --concurrency 8 --nodes 10000
 
-## Run
+# Run Protocol v3 Swiss tournament with fixed-node anchors
+export CHESS960_GATEWAY_URL="https://openrouter.ai/api/v1"
+export CHESS960_GATEWAY_KEY="..."
+baml run eval.run_swiss_v3 -- --models_csv "anthropic/claude-sonnet-4.5,anthropic/claude-haiku-4.5" --rounds 4 --min_anchor_games 6 --anchor_nodes 10000
 
-```bash
-# Demo: Random vs Stockfish-960 Level 0 from position #518 (or any 0..959)
-baml run main
-baml run main -- --position_id 0
+# Run paired within-model factorial study & depth-14 WPL audit
+baml run eval.run_factorial -- --models_csv "anthropic/claude-sonnet-4.5,anthropic/claude-haiku-4.5" --positions_csv "0,240,600" --anchor_elos_csv "800" --anchor_nodes 10000
+bridge/.venv/bin/python scripts/analyze_study.py --wpl-depth 14 --workers 6
 
-# Calibrate the Chess960 open-source anchor ladder (Random + Fairy-Stockfish 600..1500 + Stockfish 1320/1600)
-baml run eval.run_calibration -- --positions_csv "0,97,194,291,388,518,679,873" --concurrency 8
-
-# Recommended: Swiss LLM-vs-LLM-first league with sparse bot anchoring (~80-100% LLM-vs-LLM tokens):
-baml run eval.run_swiss -- --models_csv "mistral/mistral-large-4(low),mistral/zai-glm-5-3-flash(low),mistral/zai-glm-5-3-flash(high),mistral/deepseek-v4-1-flash-1017" --rounds 3 --positions_csv "518,0,97,194" --min_anchor_games 2 --concurrency 4
-
-# Full round-robin arena (defaults to sparse FSF-900 anchor + H2H):
-baml run eval.run_arena -- --models_csv "kr/amazon-ergo,mistral/mistral-medium-3.5" --positions_csv "518,0,97,194" --concurrency 4
-
-# Audit 100% Chess960 legality across all saved games and rebuild leaderboard/ + results/*.jsonl
+# Verify 100% Chess960 legality across all v2, v3, and factorial logs & rebuild leaderboard
 baml run leaderboard.verify_dataset
 baml run leaderboard.export_leaderboard
-
-# Start the pure-BAML minimalist localhost dashboard (auto-refreshes from results/games/)
-baml run leaderboard.serve
-# -> open http://127.0.0.1:8765/#leaderboard
 ```
-
-You can also open `leaderboard/index.html` directly from disk (`file://`) or
-serve `leaderboard/` statically on GitHub Pages. Elo shown is **Chess960 Elo** anchored to provisional
-Stockfish-960 levels and is **not** comparable to standard-chess Elo; calibration
-runs are the next step (PLAN.md Phase 3).
-
-Budgets: 100 moves/game (200 plies), 10 dialog turns/ply, 3 mistakes/ply.
-Canonical FEN is Shredder-FEN; castling moves use Chess960 UCI encoding
-(king captures its own rook, e.g. `e1h1`).

@@ -973,6 +973,7 @@
       </p>
       <nav class="jump-nav" aria-label="Page sections">
         <a href="#rankings">Rankings ↓</a>
+        <a href="#factorial">Harness Study ↓</a>
         <a href="#thinking-lift">Thinking Lift ↓</a>
         <a href="#cost-frontier">Cost Frontier ↓</a>
         <a href="#replay">Live Replay ↓</a>
@@ -1005,7 +1006,27 @@
       </div>
     </section>
 
-    <!-- BAND 2: CONTROLLED THINKING-EFFORT LIFT -->
+    <!-- BAND 2: PRE-REGISTERED WITHIN-MODEL FACTORIAL HARNESS STUDY -->
+    <section class="band" id="factorial">
+      <div class="band-head">
+        <p class="kicker" id="factorial-kicker">Within-Model 3×4 Factorial Study · 72 Paired Games · Stockfish Depth-14 WPL Audit</p>
+        <h2 id="factorial-headline">Removing the 3-tool loop cuts API turns 2.2× without hurting chess strength</h2>
+        <p id="factorial-lead">
+          Four models (Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, GPT-OSS 120B) played the exact same Chess960 positions, colors, and fixed-node anchor (<code>FSF-Elo800-10000n</code>) across three protocols: 3-action tool loop (<code>v2_3tool</code>), bordered-board direct JSON (<code>v3_direct</code>), and direct JSON with a 1–2 sentence scratchpad (<code>v3_direct_cot</code>).
+        </p>
+      </div>
+      <div class="table-wrap" id="factorial-table-host"></div>
+      <div id="factorial-contrasts" style="margin-top:16px;"></div>
+      <details class="appendix" style="margin-top:16px;">
+        <summary>Per-model factorial breakdown (4 models × 3 protocols × 6 games)</summary>
+        <div class="appendix-body" id="factorial-per-model"></div>
+      </details>
+      <p class="viz-footnote">
+        Paired 95% CIs from 5,000-draw matched-cell bootstrap and two-sided exact sign tests across n=24 matched (model, position, color) cells per contrast. Win-Probability Loss (WPL) and unclipped median CPL computed with Stockfish 19 (Threads=1, Hash=64, depth=14).
+      </p>
+    </section>
+
+    <!-- BAND 3: CONTROLLED THINKING-EFFORT LIFT -->
     <section class="band" id="thinking-lift">
       <div class="band-head">
         <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
@@ -1038,10 +1059,10 @@
     <!-- BAND 4: SINGLE-STAGE INTERACTIVE REPLAY -->
     <section class="band" id="replay">
       <div class="band-head">
-        <p class="kicker">Agentic Protocol in Action</p>
-        <h2>Inside the 3-action Chess960 tool loop</h2>
+        <p class="kicker">Protocol v3 Games in Action</p>
+        <h2>Inspect Chess960 moves, castling, and model traces</h2>
         <p>
-          Every ply is played through stateless tool calls — <code>get_current_board</code>, <code>get_legal_moves</code>, and <code>make_move</code> — using Chess960 king-captures-rook castling UCI. Step through with ← / → keys or jump along the timeline.
+          In Protocol v3, every ply receives a bordered 2D Unicode board, Shredder-FEN, move history, and the legal Chess960 UCI move list in one turn, with native multi-turn retry feedback if an illegal move occurs. Step through with ← / → keys or jump along the timeline.
         </p>
       </div>
 
@@ -1062,36 +1083,41 @@
 
       <div class="method-grid">
         <div class="method-col">
-          <h3>3-Action Agentic Protocol</h3>
+          <h3>Protocol v3 &amp; Fixed-Node Anchors</h3>
           <p id="method-protocol">
-            Each move is chosen in a fresh dialog with at most 10 turns and 3 invalid actions before forfeit (100-move cap). Castling uses strict Chess960 UCI notation (king captures its own rook, e.g. <code>e1h1</code>). All moves are verified legal by <code>python-chess</code> in Fischer Random mode.
+            Each ply receives a bordered 2D Unicode board, Shredder-FEN, move history, and legal Chess960 UCI moves in a single turn (up to 3 invalid actions before forfeit, 100-move cap). Castling uses strict Chess960 UCI notation (king captures its own rook, e.g. <code>e1h1</code>). Engine anchors run deterministically with <code>Threads=1, Hash=64, nodes=10,000</code>.
           </p>
         </div>
         <div class="method-col">
           <h3>Relative Chess960 Elo (Davidson-BT)</h3>
           <p id="method-elo">
-            Ratings are fitted via joint Davidson-Bradley-Terry MLE (modeling draws and White color advantage) over Chess960 games only (<code>#518</code> excluded), pinned to <code>Stockfish-Elo1320 = 1320</code> as an internal relative scale. 95% CIs invert the full Hessian and propagate anchor calibration uncertainty from 176 engine games.
+            Ratings are fitted via joint Davidson-Bradley-Terry MLE (modeling draws and White color advantage) over Chess960 games only (<code>#518</code> excluded), pinned to <code>Stockfish-Elo1320-10000n = 1320</code> as an internal relative scale. 95% CIs invert the full Hessian and propagate anchor calibration uncertainty from 560 fixed-node engine games across 20 Chess960 starts.
           </p>
         </div>
       </div>
 
       <details class="appendix">
-        <summary id="summary-anchors">Calibrated Engine Anchor Ladder (176 calibration games)</summary>
+        <summary id="summary-anchors">Calibrated Fixed-Node Engine Anchor Ladder (560 calibration games)</summary>
         <div class="appendix-body">
           <table class="mini-table" id="anchors-table">
             <thead>
               <tr>
                 <th class="left">Anchor</th>
-                <th class="left">Kind</th>
+                <th class="left">Cal. Games</th>
                 <th>Calibrated Elo</th>
+                <th>95% Cal. CI</th>
                 <th>Arena Games</th>
-                <th>W / D / L</th>
-                <th>Avg Plies</th>
+                <th>Arena W / D / L</th>
               </tr>
             </thead>
             <tbody></tbody>
           </table>
         </div>
+      </details>
+
+      <details class="appendix">
+        <summary id="summary-v2-archive">Legacy Protocol v2 Archive (3-Action Tool Loop · 134 games)</summary>
+        <div class="appendix-body" id="v2-archive-body"></div>
       </details>
 
       <details class="appendix">
@@ -1103,11 +1129,11 @@
         <div>
           Dataset:
           <a href="data.json" target="_blank" rel="noopener">data.json</a> ·
-          <a href="dataset/games.jsonl" target="_blank" rel="noopener">games.jsonl</a> ·
-          <a href="dataset/plies.jsonl" target="_blank" rel="noopener">plies.jsonl</a> ·
-          <a href="dataset/manifest.json" target="_blank" rel="noopener">manifest.json</a> ·
-          <a href="dataset/positions.json" target="_blank" rel="noopener">positions.json</a> ·
-          <a href="dataset/anchors.json" target="_blank" rel="noopener">anchors.json</a>
+          <a href="dataset/games_v3.jsonl" target="_blank" rel="noopener">games_v3.jsonl</a> ·
+          <a href="dataset/games.jsonl" target="_blank" rel="noopener">games.jsonl (v2)</a> ·
+          <a href="dataset/factorial_summary.json" target="_blank" rel="noopener">factorial_summary.json</a> ·
+          <a href="dataset/anchors_10000n.json" target="_blank" rel="noopener">anchors_10000n.json</a> ·
+          <a href="dataset/manifest.json" target="_blank" rel="noopener">manifest.json</a>
         </div>
         <div>
           <a href="https://github.com/tommyyzhao/chess960" target="_blank" rel="noopener">GitHub</a> ·
@@ -1124,13 +1150,22 @@
       k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F",
     };
 
-    const ELO_MIN = -150;
-    const ELO_MAX = 1000;
+    const ELO_MIN = -100;
+    const ELO_MAX = 1400;
     const CLEAN_OPENING_PROMPT = 420;
     const OVERHEAD_THRESHOLD = 1000;
+    const CLEAN_OPENING_PROMPT_V3 = 1300;
+    const OVERHEAD_THRESHOLD_V3 = 1800;
 
-    // Reference anchor ladder lines shared across Band 1 & Band 2
-    const LADDER_REFS = [
+    // Reference anchor ladder lines shared across Band 1 & Band 3 (updated dynamically from calibration_10kn)
+    const LADDER_REFS_V3 = [
+      { key: "FSF-Elo600-10000n", label: "FSF-600", short: "600", elo: 166 },
+      { key: "FSF-Elo800-10000n", label: "FSF-800", short: "800", elo: 478 },
+      { key: "FSF-Elo900-10000n", label: "FSF-900", short: "900", elo: 911 },
+      { key: "FSF-Elo1200-10000n", label: "FSF-1200", short: "1200", elo: 1030 },
+      { key: "FSF-Elo1500-10000n", label: "FSF-1500", short: "1500", elo: 1271 },
+    ];
+    const LADDER_REFS_V2 = [
       { key: "Random", label: "Rnd", short: "Rnd", elo: -62 },
       { key: "FSF-Elo600-100ms", label: "FSF-600", short: "600", elo: 129 },
       { key: "FSF-Elo800-100ms", label: "FSF-800", short: "800", elo: 305 },
@@ -1180,10 +1215,16 @@
       }
 
       const map = {
+        "claude-sonnet-5-5": "Claude Sonnet 5.5",
+        "claude-haiku-5-5": "Claude Haiku 5.5",
+        "gpt-6-luna": "GPT-6 Luna",
+        "gpt-oss-120b": "GPT-OSS 120B",
+        "minimax-m3.1-flash": "MiniMax M3.1 Flash",
         "amazon-ergo": "Amazon Ergo",
         "zai-glm-5-3-flash": "GLM 5.3 Flash",
         "mistral-large-4": "Mistral Large 4",
         "deepseek-v4-1-flash-1017": "DeepSeek v4.1 Flash",
+        "deepseek-v4.1-flash": "DeepSeek v4.1 Flash",
         "mistral-medium-3.5": "Mistral Medium 3.5",
         "muse-ember-1.0": "Muse Ember 1.0",
       };
@@ -1248,8 +1289,17 @@
     }
 
     function getAnchorRefs(p) {
-      const byName = new Map((p.anchors || []).map((a) => [a.name, a.elo]));
-      return LADDER_REFS.map((r) => ({
+      const isV3 = (p.schema_version || 2) >= 3;
+      const base = isV3 ? LADDER_REFS_V3 : LADDER_REFS_V2;
+      const byName = new Map();
+      for (const a of (p.calibration_10kn && p.calibration_10kn.anchors) || []) byName.set(a.name, a.elo);
+      for (const a of (p.calibration_100ms && p.calibration_100ms.anchors) || []) {
+        if (!byName.has(a.name)) byName.set(a.name, a.elo);
+      }
+      for (const a of p.anchors || []) {
+        if (a.elo != null && !byName.has(a.name)) byName.set(a.name, a.elo);
+      }
+      return base.map((r) => ({
         ...r,
         elo: byName.has(r.key) && byName.get(r.key) != null ? Math.round(byName.get(r.key)) : r.elo,
       }));
@@ -1263,24 +1313,132 @@
       const rated = (p.models || []).filter((m) => m.elo != null).sort((a, b) => b.elo - a.elo);
       const leader = rated[0];
       const kicker = document.getElementById("hero-kicker");
-      kicker.textContent = `FISCHER RANDOM AGENT BENCHMARK · ${p.total_games} VERIFIED GAMES · ${(p.anchors || []).length} CALIBRATED ANCHORS`;
+      const calCount = (p.calibration_10kn && p.calibration_10kn.total_games) || 560;
+      const facCount = (p.factorial && p.factorial.total_games) || 0;
+      const v2Count = (p.v2_archive && p.v2_archive.total_games) || 0;
+      const totalVerified = p.total_games + facCount + v2Count;
+      kicker.textContent = `PROTOCOL V${p.schema_version || 3} · ${p.total_games} SWISS GAMES · ${facCount} FACTORIAL GAMES · ${calCount} FIXED-NODE CALIBRATION GAMES`;
 
       const standfirst = document.getElementById("hero-standfirst");
       standfirst.innerHTML = "";
       if (leader) {
         const info = formatModel(leader.name, "llm");
-        const fsf900 = (p.anchors || []).find((a) => a.name.includes("900"));
-        const fsfElo = fsf900 && fsf900.elo != null ? Math.round(fsf900.elo) : 760;
         standfirst.append(
-          "In Chess960, shuffled starting back ranks neutralize memorized opening books, forcing models to reason from move one through a strict 3-action tool loop. ",
+          "In Chess960, shuffled starting back ranks neutralize memorized opening books, forcing models to reason from move one under strict king-captures-rook castling rules. Across ",
+          el("strong", {}, `${p.total_games} Protocol v3 Swiss games`),
+          " (100% completion, 0 forfeits, fixed-node 10k anchors), ",
           el("strong", {}, info.full),
-          ` leads at `,
+          " leads at ",
           el("strong", {}, `${Math.round(leader.elo)} Elo`),
-          ` — matching calibrated Fairy-Stockfish 900 (${fsfElo}) at `,
+          ` (95% CI [${Math.round(leader.elo_ci_low)}, ${Math.round(leader.elo_ci_high)}]) at `,
           el("strong", {}, `${fmtUsd(leader.avg_cost_usd_per_game, 2)}/game`),
           "."
         );
       }
+    }
+
+    function renderFactorial(p) {
+      const section = document.getElementById("factorial");
+      const fac = p.factorial;
+      if (!fac || !fac.by_protocol) {
+        section.style.display = "none";
+        return;
+      }
+      section.style.display = "";
+      document.getElementById("factorial-kicker").textContent =
+        `Within-Model 3×${(fac.models || []).length} Factorial Study · ${fac.total_games} Paired Games · Stockfish Depth-${fac.wpl_depth || 14} WPL Audit`;
+
+      const protoLabels = {
+        v2_3tool: { name: "v2_3tool", desc: "Unbordered board · 3-tool loop" },
+        v3_direct: { name: "v3_direct", desc: "Bordered board + legal moves · 1-turn JSON" },
+        v3_direct_cot: { name: "v3_direct_cot", desc: "v3_direct + 1–2 sentence plan field" },
+      };
+
+      const host = document.getElementById("factorial-table-host");
+      host.innerHTML = "";
+      const tbl = el("table", { class: "mini-table" }, [
+        el("thead", {}, el("tr", {}, [
+          el("th", { class: "left" }, "Protocol"),
+          el("th", {}, "Games"),
+          el("th", {}, "Score"),
+          el("th", {}, "Comp."),
+          el("th", {}, "1st-Try Legal"),
+          el("th", {}, "Turns / Ply"),
+          el("th", {}, "Mean WPL"),
+          el("th", {}, "Med. CPL"),
+          el("th", {}, "Blunder ≥15%"),
+          el("th", {}, "Parse Err"),
+        ])),
+        el("tbody", {}, ["v2_3tool", "v3_direct", "v3_direct_cot"].map((k) => {
+          const r = fac.by_protocol[k];
+          if (!r) return null;
+          const lbl = protoLabels[k] || { name: k, desc: "" };
+          return el("tr", {}, [
+            el("td", { class: "left", style: "font-family:var(--sans);" }, [
+              el("strong", { style: "color:var(--ink);font-family:var(--mono);" }, lbl.name),
+              el("div", { style: "font-size:11px;color:var(--ink-3);" }, lbl.desc),
+            ]),
+            el("td", {}, String(r.games)),
+            el("td", {}, fmtPct(r.score_pct, 1)),
+            el("td", {}, fmtPct(r.completion_pct, 0)),
+            el("td", {}, fmtPct(r.first_try_legality_pct, 2)),
+            el("td", { style: k !== "v2_3tool" ? "color:var(--accent);font-weight:700;" : "" }, fmtNum(r.turns_per_ply, 2)),
+            el("td", {}, fmtNum(r.mean_wpl, 4)),
+            el("td", {}, `${fmtNum(r.median_cpl, 1)} cp`),
+            el("td", {}, fmtPct(r.blunder_15_pct, 1)),
+            el("td", {}, String(r.parse_errors)),
+          ]);
+        })),
+      ]);
+      host.appendChild(tbl);
+
+      const cHost = document.getElementById("factorial-contrasts");
+      cHost.innerHTML = "";
+      const c1 = fac.paired_contrasts && fac.paired_contrasts.v3_direct_vs_v2_3tool;
+      const c2 = fac.paired_contrasts && fac.paired_contrasts.v3_direct_cot_vs_v3_direct;
+      if (c1 && c2) {
+        const lines = [
+          `v3_direct vs v2_3tool (n=${c1.paired_cells} paired games): turns/ply ${c1.turns_per_ply.mean_diff.toFixed(2)} (95% CI [${c1.turns_per_ply.ci95_low.toFixed(2)}, ${c1.turns_per_ply.ci95_high.toFixed(2)}], sign p < 10⁻⁶, 24/24 faster) · score ${(c1.score.mean_diff * 100).toFixed(1)} pp (p = ${c1.score.sign_test_p.toFixed(2)}) · WPL ${c1.mean_wpl.mean_diff >= 0 ? "+" : ""}${c1.mean_wpl.mean_diff.toFixed(4)} (p = ${c1.mean_wpl.sign_test_p.toFixed(2)}).`,
+          `v3_direct_cot vs v3_direct (n=${c2.paired_cells} paired games): score +${(c2.score.mean_diff * 100).toFixed(1)} pp (95% CI [${(c2.score.ci95_low * 100).toFixed(1)}, ${(c2.score.ci95_high * 100).toFixed(1)}], p = ${c2.score.sign_test_p.toFixed(2)}) · WPL ${c2.mean_wpl.mean_diff.toFixed(4)} (p = ${c2.mean_wpl.sign_test_p.toFixed(2)}) · explicit JSON plan adds 9 recoverable parse failures on Sonnet 5.5 vs 0 in v3_direct.`,
+        ];
+        for (const line of lines) {
+          cHost.appendChild(el("div", {
+            style: "font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.6;margin-bottom:4px;",
+          }, line));
+        }
+      }
+
+      const pmHost = document.getElementById("factorial-per-model");
+      pmHost.innerHTML = "";
+      const rows = [];
+      for (const m of fac.models || []) {
+        const info = formatModel(m, "llm");
+        for (const pr of ["v2_3tool", "v3_direct", "v3_direct_cot"]) {
+          const cell = fac.by_model && fac.by_model[m] && fac.by_model[m][pr];
+          if (!cell) continue;
+          rows.push(el("tr", {}, [
+            el("td", { class: "left" }, info.full),
+            el("td", { class: "left" }, pr),
+            el("td", {}, `${cell.wins}–${cell.draws}–${cell.losses}`),
+            el("td", {}, fmtPct(cell.first_try_legality_pct, 1)),
+            el("td", {}, fmtNum(cell.turns_per_ply, 2)),
+            el("td", {}, fmtNum(cell.mean_wpl, 4)),
+            el("td", {}, `${fmtNum(cell.median_cpl, 1)}`),
+          ]));
+        }
+      }
+      pmHost.appendChild(el("table", { class: "mini-table" }, [
+        el("thead", {}, el("tr", {}, [
+          el("th", { class: "left" }, "Model"),
+          el("th", { class: "left" }, "Protocol"),
+          el("th", {}, "W–D–L"),
+          el("th", {}, "1st-Try Legal"),
+          el("th", {}, "Turns/Ply"),
+          el("th", {}, "Mean WPL"),
+          el("th", {}, "Med. CPL"),
+        ])),
+        el("tbody", {}, rows),
+      ]));
     }
 
     // Band 1: Unified 6-column Tufte graphic-table with inline Elo ruler & expandable drawers
@@ -1622,7 +1780,7 @@
       });
 
       // Bottom Elo scale ticks
-      for (const tick of [0, 200, 400, 600, 800, 1000]) {
+      for (const tick of [0, 200, 400, 600, 800, 1000, 1200, 1400]) {
         const x = sx(tick);
         svg.appendChild(svgEl("text", {
           x, y: H - 4, "text-anchor": "middle",
@@ -1647,12 +1805,13 @@
       const padT = 24;
       const padB = 46;
 
-      const minCost = 0.015;
-      const maxCost = 0.55;
+      const isV3 = (p.schema_version || 2) >= 3;
+      const minCost = isV3 ? 0.04 : 0.015;
+      const maxCost = isV3 ? 0.85 : 0.55;
       const minLog = Math.log10(minCost);
       const maxLog = Math.log10(maxCost);
       const minElo = 0;
-      const maxElo = 900;
+      const maxElo = isV3 ? 1350 : 900;
 
       const sx = (c) => padL + ((Math.log10(Math.max(minCost, Math.min(maxCost, c))) - minLog) / (maxLog - minLog)) * (W - padL - padR);
       const sy = (e) => H - padB - ((Math.max(minElo, Math.min(maxElo, e)) - minElo) / (maxElo - minElo)) * (H - padT - padB);
@@ -1660,7 +1819,8 @@
       const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
 
       // Y-axis gridlines & labels
-      for (const e of [0, 200, 400, 600, 800]) {
+      const yTicks = isV3 ? [0, 200, 400, 600, 800, 1000, 1200] : [0, 200, 400, 600, 800];
+      for (const e of yTicks) {
         const y = sy(e);
         svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#ECE7DE", "stroke-width": 1 }));
         svg.appendChild(svgEl("text", {
@@ -1670,11 +1830,17 @@
       }
 
       // Horizontal calibrated engine reference lines
-      const engineRefs = [
-        { label: "FSF-600 (129)", elo: 129 },
-        { label: "FSF-800 (305)", elo: 305 },
-        { label: "FSF-900 (760)", elo: 760 },
-      ];
+      const engineRefs = isV3
+        ? [
+            { label: "FSF-800-10k (478)", elo: 478 },
+            { label: "FSF-900-10k (911)", elo: 911 },
+            { label: "FSF-1500-10k (1271)", elo: 1271 },
+          ]
+        : [
+            { label: "FSF-600 (129)", elo: 129 },
+            { label: "FSF-800 (305)", elo: 305 },
+            { label: "FSF-900 (760)", elo: 760 },
+          ];
       for (const er of engineRefs) {
         const y = sy(er.elo);
         svg.appendChild(svgEl("line", {
@@ -1688,7 +1854,8 @@
       }
 
       // Log X-axis ticks
-      for (const c of [0.02, 0.05, 0.10, 0.20, 0.40]) {
+      const xTicks = isV3 ? [0.05, 0.10, 0.20, 0.40, 0.75] : [0.02, 0.05, 0.10, 0.20, 0.40];
+      for (const c of xTicks) {
         const x = sx(c);
         svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#F0ECE4", "stroke-width": 1 }));
         svg.appendChild(svgEl("line", { x1: x, y1: H - padB, x2: x, y2: H - padB + 5, stroke: "#B5B0A6", "stroke-width": 1 }));
@@ -1764,6 +1931,24 @@
       function labelPos(r, info) {
         const cx = sx(r.avg_cost_usd_per_game);
         const cy = sy(r.elo);
+        if (info.familyKey === "claude-sonnet-5-5") {
+          return { x: cx - 10, y: cy - 10, anchor: "end" };
+        }
+        if (info.familyKey === "claude-haiku-5-5" && info.effort === "high") {
+          return { x: cx - 10, y: cy + 18, anchor: "end" };
+        }
+        if (info.familyKey === "claude-haiku-5-5") {
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
+        }
+        if (info.familyKey === "gpt-oss-120b") {
+          return { x: cx - 10, y: cy - 10, anchor: "end" };
+        }
+        if (info.familyKey === "gpt-6-luna" && info.effort === "high") {
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
+        }
+        if (info.familyKey === "gpt-6-luna") {
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
+        }
         if (info.familyKey === "amazon-ergo" && info.effort === "thinking") {
           return { x: cx + 10, y: cy - 10, anchor: "start" };
         }
@@ -1845,6 +2030,9 @@
 
     // Compute per-side clean input token overhead for trace display
     function gameOverheadForSide(g, side) {
+      const isV3 = (g.schema_version || 2) >= 3;
+      const base = isV3 ? CLEAN_OPENING_PROMPT_V3 : CLEAN_OPENING_PROMPT;
+      const thresh = isV3 ? OVERHEAD_THRESHOLD_V3 : OVERHEAD_THRESHOLD;
       let minIn = 0;
       for (const pl of g.plies || []) {
         if (pl.side !== side) continue;
@@ -1854,7 +2042,7 @@
           }
         }
       }
-      return minIn > OVERHEAD_THRESHOLD ? minIn - CLEAN_OPENING_PROMPT : 0;
+      return minIn > thresh ? minIn - base : 0;
     }
 
     // Discover curated presets dynamically from dataset
@@ -1862,54 +2050,65 @@
       const games = p.games || [];
       const presets = [];
 
-      // Preset 1: Leader vs FSF-900 win with Chess960 castling
-      const p1Idx = games.findIndex((e) =>
-        e.game.white_name === "kr/amazon-ergo-thinking" &&
-        e.game.black_name === "FSF-Elo900-100ms" &&
-        e.game.winner === "white" &&
-        e.game.plies.some((pl) => pl.is_castling && pl.side === "white")
+      // Preset 1 (v3): Sonnet 5.5 holding a 200-ply draw vs FSF-Elo1500-10000n
+      const v3DrawIdx = games.findIndex((e) =>
+        e.game.white_name.includes("claude-sonnet") &&
+        e.game.black_name.includes("FSF-Elo1500") &&
+        e.game.winner === "draw"
       );
-      if (p1Idx >= 0) {
-        const castlePly = games[p1Idx].game.plies.find((pl) => pl.is_castling && pl.side === "white");
+      if (v3DrawIdx >= 0) {
         presets.push({
-          id: "leader-vs-fsf900",
-          label: "Leader vs. FSF-900",
-          gameIdx: p1Idx,
-          startPly: castlePly ? castlePly.ply + 1 : 1,
+          id: "sonnet-vs-fsf1500",
+          label: "Sonnet 5.5 vs. FSF-1500 Draw",
+          gameIdx: v3DrawIdx,
+          startPly: Math.min(20, games[v3DrawIdx].game.plies.length),
         });
       }
 
-      // Preset 2: $0.03 vs $0.39 H2H checkmate on Pos #0
-      const p2Idx = games.findIndex((e) =>
-        e.game.position_id === 0 &&
-        e.game.white_name === "kr/amazon-ergo-thinking" &&
-        e.game.black_name === "mistral/mistral-large-4(low)" &&
-        e.game.winner === "white"
+      // Preset 2 (v3): Top-2 Swiss Showdown (Sonnet 5.5 vs Haiku 5.5 high)
+      const v3TopIdx = games.findIndex((e) =>
+        e.game.white_name.includes("claude-sonnet") &&
+        e.game.black_name.includes("claude-haiku-5-5(high)")
       );
-      if (p2Idx >= 0) {
+      if (v3TopIdx >= 0) {
+        const g = games[v3TopIdx].game;
+        const cPly = g.plies.find((pl) => pl.is_castling);
         presets.push({
-          id: "cost-showdown",
-          label: "$0.03 vs. $0.39 Showdown",
-          gameIdx: p2Idx,
-          startPly: games[p2Idx].game.plies.length,
+          id: "sonnet-vs-haiku-hi",
+          label: "Sonnet 5.5 vs. Haiku (high)",
+          gameIdx: v3TopIdx,
+          startPly: cPly ? cPly.ply + 1 : Math.min(12, g.plies.length),
         });
       }
 
-      // Preset 3: Castling trap & self-recovery
-      const p3Idx = games.findIndex((e) =>
-        e.game.position_id === 0 &&
-        e.game.white_name === "mistral/zai-glm-5-3-flash(high)" &&
-        e.game.winner === "white" &&
-        e.game.plies.some((pl) => pl.castling_mistakes && pl.castling_mistakes.length > 0)
+      // Preset 3 (v3): Non-standard Chess960 castling in action
+      const v3CastleIdx = games.findIndex((e, i) =>
+        i !== v3DrawIdx && i !== v3TopIdx &&
+        e.game.white_kind === "llm" && e.game.black_kind === "llm" &&
+        e.game.plies.some((pl) => pl.is_castling)
       );
-      if (p3Idx >= 0) {
-        const trapPly = games[p3Idx].game.plies.find((pl) => pl.castling_mistakes && pl.castling_mistakes.length > 0);
+      if (v3CastleIdx >= 0) {
+        const cPly = games[v3CastleIdx].game.plies.find((pl) => pl.is_castling);
         presets.push({
-          id: "castling-recovery",
-          label: "Castling Trap & Recovery",
-          gameIdx: p3Idx,
-          startPly: trapPly ? trapPly.ply + 1 : 1,
+          id: "c960-castling",
+          label: "Chess960 Castling H2H",
+          gameIdx: v3CastleIdx,
+          startPly: cPly ? cPly.ply + 1 : 1,
         });
+      }
+
+      // Legacy v2 fallback presets
+      if (!presets.length) {
+        const p1Idx = games.findIndex((e) =>
+          e.game.white_name === "kr/amazon-ergo-thinking" &&
+          e.game.black_name === "FSF-Elo900-100ms" &&
+          e.game.winner === "white" &&
+          e.game.plies.some((pl) => pl.is_castling && pl.side === "white")
+        );
+        if (p1Idx >= 0) {
+          const castlePly = games[p1Idx].game.plies.find((pl) => pl.is_castling && pl.side === "white");
+          presets.push({ id: "leader-vs-fsf900", label: "Leader vs. FSF-900", gameIdx: p1Idx, startPly: castlePly ? castlePly.ply + 1 : 1 });
+        }
       }
 
       if (!presets.length && games.length) {
@@ -2101,8 +2300,9 @@
               : step.castling_diagnostic
                 ? `rejected (${step.castling_diagnostic.replace(/_/g, " ")})`
                 : "rejected";
+            const cleanBase = (g.schema_version || 2) >= 3 ? CLEAN_OPENING_PROMPT_V3 : CLEAN_OPENING_PROMPT;
             const cleanIn = step.input_tokens > 0
-              ? Math.max(CLEAN_OPENING_PROMPT, step.input_tokens - ovh)
+              ? Math.max(cleanBase, step.input_tokens - ovh)
               : 0;
             const tokStr = cleanIn > 0
               ? `${cleanIn} in / ${step.output_tokens} out`
@@ -2114,6 +2314,11 @@
               el("span", { class: "trace-call", title: `${callStr} → ${status}` }, `${callStr} → ${status}`),
               el("span", { class: "trace-meta" }, `${tokStr}${tSec}`),
             ]));
+            if (step.plan) {
+              lines.appendChild(el("div", {
+                style: "font-size:11.5px;color:var(--ink-2);padding:2px 0 6px 26px;font-style:italic;",
+              }, `Plan: ${step.plan}`));
+            }
           }
         } else {
           lines.appendChild(el("div", { class: "trace-line" }, [
@@ -2173,23 +2378,61 @@
       const n = games.length || 1;
       const protoP = document.getElementById("method-protocol");
       protoP.innerHTML =
-        `Each move is chosen in a fresh dialog with at most 10 turns and 3 invalid actions before forfeit (100-move cap). Castling uses strict Chess960 UCI notation (king captures its own rook, e.g. <code>e1h1</code>). Across ${games.length} verified games: ${mates} checkmates (${Math.round(mates * 100 / n)}%), ${draws} draws (${Math.round(draws * 100 / n)}%), and ${forfeits} agentic forfeits (${Math.round(forfeits * 100 / n)}%).`;
+        `Each ply receives a bordered 2D Unicode board, Shredder-FEN, move history, and legal Chess960 UCI moves in a single turn (up to 3 invalid actions before forfeit, 100-move cap). Castling uses strict Chess960 UCI notation (king captures its own rook, e.g. <code>e1h1</code>). Across ${games.length} verified Protocol v3 games: ${mates} checkmates (${Math.round(mates * 100 / n)}%), ${draws} draws (${Math.round(draws * 100 / n)}%), and ${forfeits} forfeits (${Math.round(forfeits * 100 / n)}%).`;
 
-      // Anchors disclosure table
-      const anchors = (p.anchors || []).slice().sort((a, b) => (b.elo ?? -9999) - (a.elo ?? -9999));
+      // Anchors disclosure table (full 560-game fixed-node 10k ladder merged with arena counts)
+      const arenaByName = new Map((p.anchors || []).map((a) => [a.name, a]));
+      const calReport = p.calibration_10kn || p.calibration_100ms;
+      const calAnchors = calReport ? calReport.anchors.slice().sort((a, b) => b.elo - a.elo) : [];
       document.getElementById("summary-anchors").textContent =
-        `Calibrated Engine Anchor Ladder (${anchors.length} active anchors · 176 calibration games)`;
+        `Calibrated Fixed-Node Engine Anchor Ladder (${calAnchors.length} rungs · ${calReport ? calReport.total_games : 560} calibration games)`;
       const aTbody = document.querySelector("#anchors-table tbody");
       aTbody.innerHTML = "";
-      for (const a of anchors) {
-        const info = formatModel(a.name, a.kind);
+      for (const ca of calAnchors) {
+        const arena = arenaByName.get(ca.name);
+        const ciStr = ca.is_reference
+          ? "reference pin"
+          : (ca.ci_low != null ? `[${fmtNum(ca.ci_low, 0)}, ${fmtNum(ca.ci_high, 0)}]` : "—");
         aTbody.appendChild(el("tr", {}, [
-          el("td", { class: "left" }, info.full),
-          el("td", { class: "left" }, a.kind),
-          el("td", {}, a.elo != null ? fmtNum(a.elo, 0) : "—"),
-          el("td", {}, String(a.games)),
-          el("td", {}, `${a.wins}–${a.draws}–${a.losses}`),
-          el("td", {}, fmtNum(a.avg_plies, 1)),
+          el("td", { class: "left" }, ca.name),
+          el("td", { class: "left" }, String(ca.games)),
+          el("td", {}, fmtNum(ca.elo, 0)),
+          el("td", {}, ciStr),
+          el("td", {}, arena ? String(arena.games) : "0"),
+          el("td", {}, arena ? `${arena.wins}–${arena.draws}–${arena.losses}` : "—"),
+        ]));
+      }
+
+      // Legacy Protocol v2 archive table
+      const v2Host = document.getElementById("v2-archive-body");
+      v2Host.innerHTML = "";
+      if (p.v2_archive && p.v2_archive.models) {
+        document.getElementById("summary-v2-archive").textContent =
+          `Legacy Protocol v2 Archive (3-Action Tool Loop · ${p.v2_archive.total_games} games · ${p.v2_archive.models.length} models)`;
+        const v2Models = p.v2_archive.models.slice().sort((a, b) => (b.elo ?? -9999) - (a.elo ?? -9999));
+        v2Host.appendChild(el("table", { class: "mini-table" }, [
+          el("thead", {}, el("tr", {}, [
+            el("th", { class: "left" }, "Model (v2)"),
+            el("th", {}, "Elo"),
+            el("th", {}, "95% CI"),
+            el("th", {}, "Excl. Forf."),
+            el("th", {}, "W–D–L"),
+            el("th", {}, "Comp."),
+            el("th", {}, "Turns/Ply"),
+          ])),
+          el("tbody", {}, v2Models.map((m) => {
+            const info = formatModel(m.name, "llm");
+            const ci = m.elo_ci_low != null ? `[${fmtNum(m.elo_ci_low, 0)}, ${fmtNum(m.elo_ci_high, 0)}]` : "—";
+            return el("tr", {}, [
+              el("td", { class: "left" }, info.full),
+              el("td", {}, m.elo != null ? fmtNum(m.elo, 0) : "—"),
+              el("td", {}, ci),
+              el("td", {}, m.elo_no_forfeits != null ? fmtNum(m.elo_no_forfeits, 0) : "—"),
+              el("td", {}, `${m.wins}–${m.draws}–${m.losses}`),
+              el("td", {}, fmtPct(m.completion_rate, 0)),
+              el("td", {}, fmtNum(m.turns_per_ply, 2)),
+            ]);
+          })),
         ]));
       }
 
@@ -2248,6 +2491,7 @@
       }
       renderMasthead(payload);
       renderLeaderboard(payload);
+      renderFactorial(payload);
       renderThinkingLiftChart(payload);
       renderCostEloChart(payload);
       renderReplayControls(payload);

@@ -12,8 +12,47 @@ const REFERENCE_ANCHOR_NAME = "Stockfish-Elo1320-100ms";
 const REFERENCE_ANCHOR_ELO = 1320.0;
 const DEFAULT_ANCHOR_NODES = 10000;
 
+function calibration_reference_name(nodes: int? = null) -> string throws never {
+    if let n: int = nodes {
+        `Stockfish-Elo1320-${n}n`
+    } else {
+        REFERENCE_ANCHOR_NAME
+    }
+}
+
+function calibration_games_dir(nodes: int? = null) -> string throws never {
+    if let n: int = nodes {
+        `${CALIBRATION_DIR}/games_${n}n`
+    } else {
+        CALIBRATION_GAMES_DIR
+    }
+}
+
+function calibration_anchors_path(nodes: int? = null) -> string throws never {
+    if let n: int = nodes {
+        `${CALIBRATION_DIR}/anchors_${n}n.json`
+    } else {
+        CALIBRATION_ANCHORS_PATH
+    }
+}
+
 function calibration_players(nodes: int? = null) -> root.game.Player[] {
     let mt = if (nodes != null) { 0 } else { 100 };
+    if (nodes != null) {
+        return [
+            root.game.RandomPlayer { seed: 101 },
+            root.game.EnginePlayer.fairy(600, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(700, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(800, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(850, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(900, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(1050, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(1200, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.fairy(1500, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.stockfish_elo(1320, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.stockfish_elo(1600, movetime_ms = mt, nodes = nodes),
+        ];
+    }
     [
         root.game.RandomPlayer { seed: 101 },
         root.game.EnginePlayer.fairy(600, movetime_ms = mt, nodes = nodes),
@@ -27,10 +66,13 @@ function calibration_players(nodes: int? = null) -> root.game.Player[] {
     ]
 }
 
-function calibration_game_path(pos: int, white_name: string, black_name: string) -> string
-    throws never
-{
-    `${CALIBRATION_GAMES_DIR}/${game_file_name(pos, white_name, black_name)}`
+function calibration_game_path(
+    pos: int,
+    white_name: string,
+    black_name: string,
+    games_dir: string = CALIBRATION_GAMES_DIR,
+) -> string throws never {
+    `${games_dir}/${game_file_name(pos, white_name, black_name)}`
 }
 
 function play_or_load_calibration(
@@ -38,27 +80,31 @@ function play_or_load_calibration(
     white: root.game.Player,
     black: root.game.Player,
     force: bool = false,
+    games_dir: string = CALIBRATION_GAMES_DIR,
 ) -> root.game.GameLog throws root.game.GameError {
-    let path = calibration_game_path(pos, white.name(), black.name());
+    let path = calibration_game_path(pos, white.name(), black.name(), games_dir = games_dir);
     if (!force) {
         if let cached: root.game.GameLog = try_load_cached(path) {
             return cached;
         }
     }
     let game_log = root.game.play_game(pos, white, black);
-    baml.fs.mkdir(CALIBRATION_GAMES_DIR, baml.fs.MkdirOptions {
-        recursive: true,
-    });
+    baml.fs.mkdir(games_dir, baml.fs.MkdirOptions { recursive: true });
     baml.fs.write_atomic(path, baml.json.stringify(game_log).to_utf8());
     game_log
 }
 
-function run_cal_task(t: _MatchTask, force: bool) -> _TaskOutcome throws never {
+function run_cal_task(
+    t: _MatchTask,
+    force: bool,
+    games_dir: string = CALIBRATION_GAMES_DIR,
+) -> _TaskOutcome throws never {
     let res = play_or_load_calibration(
         t.position_id,
         t.white,
         t.black,
         force = force,
+        games_dir = games_dir,
     ) catch_all (e) {
         _ => {
             return _TaskErr {
@@ -69,7 +115,7 @@ function run_cal_task(t: _MatchTask, force: bool) -> _TaskOutcome throws never {
     _TaskOk { game_log: res }
 }
 
-// Run overlapping ladder calibration games and write results/calibration/anchors.json.
+// Run overlapping ladder calibration games and write results/calibration/anchors[_<N>n].json.
 // Pass `nodes` (e.g. DEFAULT_ANCHOR_NODES = 10000) for hardware-independent fixed-node anchors.
 function run_calibration(
     positions_csv: string = "0,97,194,291,388,485,582,679,776,873,959",
@@ -84,21 +130,43 @@ function run_calibration(
 {
     let positions = parse_positions_csv(positions_csv);
     let ladder = calibration_players(nodes = nodes);
+    let ref_name = calibration_reference_name(nodes = nodes);
+    let games_dir = calibration_games_dir(nodes = nodes);
+    let anchors_path = calibration_anchors_path(nodes = nodes);
     // Overlapping pairs (distance 1 and 2 along the ladder) guarantee dense,
-    // non-shutout links across all 7 anchor rungs.
-    let pair_indices: (int, int)[] = [
-        (0, 1), // Random vs FSF-600
-        (1, 2), // FSF-600 vs FSF-700
-        (2, 3), // FSF-700 vs FSF-800
-        (3, 4), // FSF-800 vs FSF-900
-        (1, 4), // FSF-600 vs FSF-900 (cached)
-        (4, 5), // FSF-900 vs FSF-1200 (cached)
-        (5, 7), // FSF-1200 vs SF-1320 (cached, CCRL pin)
-        (5, 6), // FSF-1200 vs FSF-1500 (cached)
-        (6, 7), // FSF-1500 vs SF-1320 (cached)
-        (6, 8), // FSF-1500 vs SF-1600 (cached)
-        (7, 8), // SF-1320 vs SF-1600 (cached)
-    ];
+    // non-shutout links across all anchor rungs.
+    let pair_indices: (int, int)[] = if (nodes != null) {
+        [
+            (0, 1), // Random vs FSF-600
+            (1, 2), // FSF-600 vs FSF-700
+            (2, 3), // FSF-700 vs FSF-800
+            (3, 4), // FSF-800 vs FSF-850
+            (4, 5), // FSF-850 vs FSF-900
+            (3, 5), // FSF-800 vs FSF-900
+            (5, 6), // FSF-900 vs FSF-1050
+            (6, 7), // FSF-1050 vs FSF-1200
+            (5, 7), // FSF-900 vs FSF-1200
+            (7, 8), // FSF-1200 vs FSF-1500
+            (7, 9), // FSF-1200 vs SF-1320 (ref pin)
+            (8, 9), // FSF-1500 vs SF-1320
+            (8, 10), // FSF-1500 vs SF-1600
+            (9, 10), // SF-1320 vs SF-1600
+        ]
+    } else {
+        [
+            (0, 1), // Random vs FSF-600
+            (1, 2), // FSF-600 vs FSF-700
+            (2, 3), // FSF-700 vs FSF-800
+            (3, 4), // FSF-800 vs FSF-900
+            (1, 4), // FSF-600 vs FSF-900 (cached)
+            (4, 5), // FSF-900 vs FSF-1200 (cached)
+            (5, 7), // FSF-1200 vs SF-1320 (cached, ref pin)
+            (5, 6), // FSF-1200 vs FSF-1500 (cached)
+            (6, 7), // FSF-1500 vs SF-1320 (cached)
+            (6, 8), // FSF-1500 vs SF-1600 (cached)
+            (7, 8), // SF-1320 vs SF-1600 (cached)
+        ]
+    };
 
     let tasks: _MatchTask[] = [];
     for (let pos in positions) {
@@ -133,7 +201,7 @@ function run_calibration(
     let sem = baml.sync.Semaphore.new(concurrency);
     let outcomes: _TaskOutcome[] = await baml.future.all(tasks.map((t) -> {
         spawn with sem {
-            run_cal_task(t, force)
+            run_cal_task(t, force, games_dir = games_dir)
         }
     }));
 
@@ -149,13 +217,14 @@ function run_calibration(
         }
     }
 
-    let fixed: map<string, float> = { "Stockfish-Elo1320-100ms": REFERENCE_ANCHOR_ELO };
+    let fixed: map<string, float> = {};
+    fixed.set(ref_name, REFERENCE_ANCHOR_ELO);
     let solved = fit_bradley_terry(logs, fixed);
 
     let anchors: CalibratedAnchor[] = [];
     for (let p in ladder) {
         let name = p.name();
-        if (name == REFERENCE_ANCHOR_NAME) {
+        if (name == ref_name) {
             let g_cnt = perspectives_for(name, logs).length();
             anchors.push(CalibratedAnchor {
                 name: name,
@@ -193,7 +262,7 @@ function run_calibration(
 
     let report = CalibrationReport {
         generated_at_utc: baml.time.Instant.now().to_string(),
-        reference_anchor: REFERENCE_ANCHOR_NAME,
+        reference_anchor: ref_name,
         reference_elo: REFERENCE_ANCHOR_ELO,
         total_games: logs.length(),
         positions: positions,
@@ -201,7 +270,7 @@ function run_calibration(
     };
     baml.fs.mkdir(CALIBRATION_DIR, baml.fs.MkdirOptions { recursive: true });
     baml.fs.write_atomic(
-        CALIBRATION_ANCHORS_PATH,
+        anchors_path,
         baml.json.stringify(report, indent = 2).to_utf8(),
     );
     report

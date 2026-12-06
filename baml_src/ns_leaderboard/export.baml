@@ -55,6 +55,14 @@ class DatasetManifest {
     files: string[],
 }
 
+class ArchiveSummary {
+    schema_version: int,
+    total_games: int,
+    positions_covered: int,
+    models: root.eval.ModelSummary[],
+    anchors: root.eval.ModelSummary[],
+}
+
 class LeaderboardPayload {
     generated_at_utc: string,
     schema_version: int,
@@ -65,10 +73,13 @@ class LeaderboardPayload {
     models: root.eval.ModelSummary[],
     anchors: root.eval.ModelSummary[],
     games: GameEntry[],
+    v2_archive: ArchiveSummary?,
+    calibration_10kn: root.eval.CalibrationReport?,
+    calibration_100ms: root.eval.CalibrationReport?,
+    factorial: json?,
 }
 
-function load_game_entries() -> GameEntry[] throws baml.errors.Io {
-    let dir = root.eval.GAMES_DIR;
+function load_game_entries_from(dir: string) -> GameEntry[] throws baml.errors.Io {
     if (!baml.fs.exists(dir)) {
         return [];
     }
@@ -105,6 +116,26 @@ function load_game_entries() -> GameEntry[] throws baml.errors.Io {
         }
     }
     entries
+}
+
+function load_game_entries() -> GameEntry[] throws baml.errors.Io {
+    load_game_entries_from(root.eval.GAMES_DIR)
+}
+
+function load_json_opt(path: string) -> json? throws never {
+    let exists = baml.fs.exists(path) catch (e) {
+        baml.errors.Io => false,
+    };
+    if (!exists) {
+        return null;
+    }
+    let text = baml.fs.read(path) catch (e) {
+        baml.errors.Io => return null,
+        baml.errors.ParseError => return null,
+    };
+    baml.json.parse(text) catch (e) {
+        baml.json.ParseError => null,
+    }
 }
 
 function group_by_player(
@@ -159,6 +190,11 @@ function build_suite_info(logs: root.game.GameLog[]) -> SuitePositionInfo[]
 function rebuild_payload(
     entries: GameEntry[],
     suite_info: SuitePositionInfo[] = [],
+    schema_version: int = root.game.GAME_LOG_SCHEMA_VERSION,
+    v2_archive: ArchiveSummary? = null,
+    calibration_10kn: root.eval.CalibrationReport? = null,
+    calibration_100ms: root.eval.CalibrationReport? = null,
+    factorial: json? = null,
 ) -> LeaderboardPayload {
     let logs = entries.map((e) -> { e.game });
     let (let kinds, let grouped) = group_by_player(logs);
@@ -205,7 +241,7 @@ function rebuild_payload(
 
     LeaderboardPayload {
         generated_at_utc: baml.time.Instant.now().to_string(),
-        schema_version: root.game.GAME_LOG_SCHEMA_VERSION,
+        schema_version: schema_version,
         total_games: logs.length(),
         suite_size: root.eval.suite_positions().length(),
         positions_covered: covered_ids.length(),
@@ -213,6 +249,10 @@ function rebuild_payload(
         models: models,
         anchors: anchors,
         games: entries,
+        v2_archive: v2_archive,
+        calibration_10kn: calibration_10kn,
+        calibration_100ms: calibration_100ms,
+        factorial: factorial,
     }
 }
 
@@ -224,10 +264,43 @@ function build_live_payload() -> LeaderboardPayload
         | baml.json.DecodeError
         | baml.json.SerializationError
 {
-    let entries = load_game_entries();
-    let logs = entries.map((e) -> { e.game });
+    let v3_entries = load_game_entries_from(root.eval.GAMES_V3_DIR);
+    let v2_entries = load_game_entries_from(root.eval.GAMES_DIR);
+    let cal_10kn = root.eval._load_anchor_report(root.eval.CALIBRATION_ANCHORS_10KN_PATH);
+    let cal_100ms = root.eval._load_anchor_report(root.eval.CALIBRATION_ANCHORS_PATH);
+    let factorial = load_json_opt(`${root.eval.FACTORIAL_DIR}/summary.json`);
+
+    if (v3_entries.length() > 0) {
+        let v3_logs = v3_entries.map((e) -> { e.game });
+        let suite_info = build_suite_info(v3_logs);
+        let v2_payload = rebuild_payload(v2_entries);
+        let archive = ArchiveSummary {
+            schema_version: root.game.GAME_LOG_SCHEMA_VERSION,
+            total_games: v2_payload.total_games,
+            positions_covered: v2_payload.positions_covered,
+            models: v2_payload.models,
+            anchors: v2_payload.anchors,
+        };
+        return rebuild_payload(
+            v3_entries,
+            suite_info = suite_info,
+            schema_version = root.game.PROTOCOL_V3_SCHEMA_VERSION,
+            v2_archive = archive,
+            calibration_10kn = cal_10kn,
+            calibration_100ms = cal_100ms,
+            factorial = factorial,
+        );
+    }
+
+    let logs = v2_entries.map((e) -> { e.game });
     let suite_info = build_suite_info(logs);
-    rebuild_payload(entries, suite_info = suite_info)
+    rebuild_payload(
+        v2_entries,
+        suite_info = suite_info,
+        calibration_10kn = cal_10kn,
+        calibration_100ms = cal_100ms,
+        factorial = factorial,
+    )
 }
 
 function export_leaderboard() -> string
@@ -253,16 +326,30 @@ function export_leaderboard() -> string
     baml.fs.mkdir(root.eval.RESULTS_DIR, baml.fs.MkdirOptions {
         recursive: true,
     });
+    let primary_ndjson_path = if (payload.schema_version >= root.game.PROTOCOL_V3_SCHEMA_VERSION) {
+        `${root.eval.RESULTS_DIR}/games_v3.jsonl`
+    } else {
+        `${root.eval.RESULTS_DIR}/games.jsonl`
+    };
     let ndjson_lines = payload.games.map((e) -> { baml.json.stringify(e.game) });
     let ndjson_text = if (ndjson_lines.length() > 0) {
         `${ndjson_lines.join("\n")}\n`
     } else {
         ""
     };
-    baml.fs.write_atomic(
-        `${root.eval.RESULTS_DIR}/games.jsonl`,
-        ndjson_text.to_utf8(),
-    );
+    baml.fs.write_atomic(primary_ndjson_path, ndjson_text.to_utf8());
+
+    // Keep legacy v2 games.jsonl in sync whenever v3 is primary.
+    if (payload.schema_version >= root.game.PROTOCOL_V3_SCHEMA_VERSION) {
+        let v2_entries = load_game_entries_from(root.eval.GAMES_DIR);
+        let v2_lines = v2_entries.map((e) -> { baml.json.stringify(e.game) });
+        let v2_text = if (v2_lines.length() > 0) {
+            `${v2_lines.join("\n")}\n`
+        } else {
+            ""
+        };
+        baml.fs.write_atomic(`${root.eval.RESULTS_DIR}/games.jsonl`, v2_text.to_utf8());
+    }
 
     let ply_lines: string[] = [];
     for (let entry in payload.games) {
@@ -302,6 +389,11 @@ function export_leaderboard() -> string
         plies_ndjson.to_utf8(),
     );
 
+    let file_prefix = if (payload.schema_version >= root.game.PROTOCOL_V3_SCHEMA_VERSION) {
+        "games_v3"
+    } else {
+        "games"
+    };
     let manifest = DatasetManifest {
         dataset: "chess960-llm-leaderboard",
         schema_version: payload.schema_version,
@@ -311,7 +403,7 @@ function export_leaderboard() -> string
         positions_covered: payload.positions_covered,
         models: payload.models.map((m) -> { m.name }),
         anchors: payload.anchors.map((a) -> { a.name }),
-        files: payload.games.map((e) -> { `games/${e.file}` }),
+        files: payload.games.map((e) -> { `${file_prefix}/${e.file}` }),
     };
     baml.fs.write_atomic(
         `${root.eval.RESULTS_DIR}/manifest.json`,
@@ -327,9 +419,9 @@ function export_leaderboard() -> string
     `exported ${payload.models.length()} LLM model(s), ${payload.anchors.length()} anchor(s), ${payload.total_games} game(s), and ${ply_lines.length()} plies to leaderboard/ and results/`
 }
 
-// Scientific dataset integrity audit: replays every canonical game in
-// results/games/*.json through ChessBridge to prove 100% Chess960 move legality
-// and matching final_fen across the entire published dataset.
+// Scientific dataset integrity audit: replays every canonical game across v2,
+// v3, and the within-model factorial study through ChessBridge to prove 100%
+// Chess960 move legality and matching final_fen across the entire published dataset.
 function verify_dataset() -> string
     throws root.game.BridgeError
         | baml.errors.Io
@@ -338,26 +430,37 @@ function verify_dataset() -> string
         | baml.json.DecodeError
         | baml.json.SerializationError
 {
-    let entries = load_game_entries();
+    let dirs = [
+        root.eval.GAMES_DIR,
+        root.eval.GAMES_V3_DIR,
+        `${root.eval.FACTORIAL_DIR}/v2_3tool`,
+        `${root.eval.FACTORIAL_DIR}/v3_direct`,
+        `${root.eval.FACTORIAL_DIR}/v3_direct_cot`,
+    ];
     let bridge = root.game.ChessBridge.open();
     defer { bridge.close() }
+    let total_games = 0;
     let total_plies = 0;
     let issues: string[] = [];
-    for (let entry in entries) {
-        let g = entry.game;
-        let moves = g.plies.map((p) -> { p.uci });
-        total_plies += moves.length();
-        let st = bridge.position_status(g.start_fen, moves = moves) catch (e) {
-            root.game.BridgeError => {
-                issues.push(`${entry.file}: replay failed (${e})`);
-                continue;
-            },
-        };
-        if (st.fen != g.final_fen) {
-            issues.push(`${entry.file}: final_fen mismatch`);
-        }
-        if (g.pgn.length() == 0) {
-            issues.push(`${entry.file}: empty PGN`);
+    for (let dir in dirs) {
+        let entries = load_game_entries_from(dir);
+        for (let entry in entries) {
+            total_games += 1;
+            let g = entry.game;
+            let moves = g.plies.map((p) -> { p.uci });
+            total_plies += moves.length();
+            let st = bridge.position_status(g.start_fen, moves = moves) catch (e) {
+                root.game.BridgeError => {
+                    issues.push(`${dir}/${entry.file}: replay failed (${e})`);
+                    continue;
+                },
+            };
+            if (st.fen != g.final_fen) {
+                issues.push(`${dir}/${entry.file}: final_fen mismatch`);
+            }
+            if (g.pgn.length() == 0) {
+                issues.push(`${dir}/${entry.file}: empty PGN`);
+            }
         }
     }
     if (issues.length() > 0) {
@@ -365,7 +468,7 @@ function verify_dataset() -> string
             message: `dataset audit failed (${issues.length()} issue(s)): ${issues.join("; ")}`,
         };
     }
-    `dataset verified: ${entries.length()} games, ${total_plies} legal Chess960 plies replayed, 0 issues`
+    `dataset verified: ${total_games} games, ${total_plies} legal Chess960 plies replayed, 0 issues`
 }
 
 test "rebuild_payload separates LLM models from anchor bots cleanly" {

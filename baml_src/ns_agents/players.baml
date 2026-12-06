@@ -56,6 +56,32 @@ function model_uses_cot(canonical: string) -> bool throws never {
     canonical.ends_with("(cot)") || canonical.includes("+cot)")
 }
 
+// OpenAI reasoning endpoints (o1/o3/o4/gpt-6-luna/gpt-6.2) reject an explicit
+// `temperature` parameter with HTTP 400; omit it there and record `null` on GameLog.
+function supports_explicit_temperature(model: string) -> bool throws never {
+    let m = model.to_lower_case();
+    if (
+        m.includes("gpt-6-luna")
+            || m.includes("gpt-6.2")
+            || m.includes("/o1")
+            || m.includes("/o3")
+            || m.includes("/o4")
+    ) {
+        return false;
+    }
+    true
+}
+
+function effective_temperature(model: string, requested: float? = GATEWAY_TEMPERATURE) -> float?
+    throws never
+{
+    if (supports_explicit_temperature(model)) {
+        requested
+    } else {
+        null
+    }
+}
+
 function safe_env(name: string) -> string? throws never {
     baml.env.get(name) catch_all (_) {
         _ => null,
@@ -66,7 +92,7 @@ function safe_env(name: string) -> string? throws never {
 // Overrides: CHESS960_GATEWAY_URL, CHESS960_GATEWAY_KEY.
 // Model argument is the endpoint's model slug, optionally including a thinking/
 // reasoning-level suffix so each effort level is rated independently.
-function gateway_client(model: string, temperature: float = GATEWAY_TEMPERATURE) -> ai.Client
+function gateway_client(model: string, temperature: float? = GATEWAY_TEMPERATURE) -> ai.Client
     throws baml.errors.InvalidArgument
 {
     let base_url = safe_env("CHESS960_GATEWAY_URL") ?? DEFAULT_GATEWAY_URL;
@@ -76,13 +102,14 @@ function gateway_client(model: string, temperature: float = GATEWAY_TEMPERATURE)
             message: "CHESS960_GATEWAY_KEY is not set; export your API key before running LLM games",
         };
     }
+    let eff_temp = effective_temperature(model, requested = temperature);
     let inner = openai.GenericClient.new(
         model = api_model_slug(model),
         base_url = base_url,
         api_key = api_key,
         request_body = { "stream": false },
         timeout = baml.time.Duration.from_seconds(GATEWAY_TIMEOUT_SECS),
-        temperature = temperature,
+        temperature = eff_temp,
         max_tokens = GATEWAY_MAX_TOKENS,
     );
     ai.clients.Retry.new(inner = inner, max_attempts = GATEWAY_MAX_ATTEMPTS)
