@@ -77,6 +77,7 @@ class LeaderboardPayload {
     calibration_10kn: root.eval.CalibrationReport?,
     calibration_100ms: root.eval.CalibrationReport?,
     factorial: json?,
+    opening_gap: json?,
 }
 
 function load_game_entries_from(dir: string) -> GameEntry[] throws baml.errors.Io {
@@ -195,6 +196,7 @@ function rebuild_payload(
     calibration_10kn: root.eval.CalibrationReport? = null,
     calibration_100ms: root.eval.CalibrationReport? = null,
     factorial: json? = null,
+    opening_gap: json? = null,
 ) -> LeaderboardPayload {
     let logs = entries.map((e) -> { e.game });
     let (let kinds, let grouped) = group_by_player(logs);
@@ -253,6 +255,7 @@ function rebuild_payload(
         calibration_10kn: calibration_10kn,
         calibration_100ms: calibration_100ms,
         factorial: factorial,
+        opening_gap: opening_gap,
     }
 }
 
@@ -269,6 +272,7 @@ function build_live_payload() -> LeaderboardPayload
     let cal_10kn = root.eval._load_anchor_report(root.eval.CALIBRATION_ANCHORS_10KN_PATH);
     let cal_100ms = root.eval._load_anchor_report(root.eval.CALIBRATION_ANCHORS_PATH);
     let factorial = load_json_opt(`${root.eval.FACTORIAL_DIR}/summary.json`);
+    let opening_gap = load_json_opt(`${root.eval.RESULTS_DIR}/opening_gap.json`);
 
     if (v3_entries.length() > 0) {
         let v3_logs = v3_entries.map((e) -> { e.game });
@@ -289,6 +293,7 @@ function build_live_payload() -> LeaderboardPayload
             calibration_10kn = cal_10kn,
             calibration_100ms = cal_100ms,
             factorial = factorial,
+            opening_gap = opening_gap,
         );
     }
 
@@ -300,6 +305,7 @@ function build_live_payload() -> LeaderboardPayload
         calibration_10kn = cal_10kn,
         calibration_100ms = cal_100ms,
         factorial = factorial,
+        opening_gap = opening_gap,
     )
 }
 

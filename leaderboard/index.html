@@ -29,6 +29,71 @@
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #141311;
+        --bg-subtle: #1D1B18;
+        --ink: #F2EFE9;
+        --ink-2: #B9B4AA;
+        --ink-3: #8A847A;
+        --rule: #2D2A25;
+        --rule-strong: #E6E1D8;
+        --accent: #E25B47;
+        --accent-wash: #2B1A17;
+        --win: #52B788;
+        --draw: #6F6A62;
+        --loss: #E06D5E;
+        --sq-light: #3A352E;
+        --sq-dark: #24201C;
+        --sq-hi: #6A5828;
+      }
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #141311;
+      --bg-subtle: #1D1B18;
+      --ink: #F2EFE9;
+      --ink-2: #B9B4AA;
+      --ink-3: #8A847A;
+      --rule: #2D2A25;
+      --rule-strong: #E6E1D8;
+      --accent: #E25B47;
+      --accent-wash: #2B1A17;
+      --win: #52B788;
+      --draw: #6F6A62;
+      --loss: #E06D5E;
+      --sq-light: #3A352E;
+      --sq-dark: #24201C;
+      --sq-hi: #6A5828;
+    }
+
+    .theme-toggle {
+      margin-left: auto;
+      appearance: none;
+      background: none;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 2px 8px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-2);
+      cursor: pointer;
+    }
+
+    .theme-toggle:hover {
+      border-color: var(--ink-2);
+      color: var(--ink);
+    }
+
+    @media (max-width: 700px) {
+      .wrap { padding: 24px 14px 64px; }
+      table.lb thead th,
+      table.lb tbody tr.model-row td { padding: 9px 4px; font-size: 12.5px; }
+      .col-model { min-width: 142px; }
+      .col-ruler { width: 170px; }
+      .col-cost { font-size: 11.5px; }
+    }
+
     * { box-sizing: border-box; }
 
     html {
@@ -973,11 +1038,13 @@
       </p>
       <nav class="jump-nav" aria-label="Page sections">
         <a href="#rankings">Rankings ↓</a>
+        <a href="#opening-gap">#518 vs 960 ↓</a>
         <a href="#factorial">Harness Study ↓</a>
         <a href="#thinking-lift">Thinking Lift ↓</a>
         <a href="#cost-frontier">Cost Frontier ↓</a>
         <a href="#replay">Live Replay ↓</a>
         <a href="#methodology">Methodology &amp; Data ↓</a>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme">Dark</button>
       </nav>
     </header>
 
@@ -1006,7 +1073,22 @@
       </div>
     </section>
 
-    <!-- BAND 2: PRE-REGISTERED WITHIN-MODEL FACTORIAL HARNESS STUDY -->
+    <!-- BAND 2: #518 STANDARD CHESS VS CHESS960 OPENING-BOOK GAP -->
+    <section class="band" id="opening-gap">
+      <div class="band-head">
+        <p class="kicker" id="opening-gap-kicker">Opening-Book Control · #518 Standard Chess vs. Chess960 · Stockfish Depth-14 Audit</p>
+        <h2 id="opening-gap-headline">Every tested model plays standard-chess openings 2×–10× closer to engine theory than Chess960</h2>
+        <p id="opening-gap-lead">
+          Each model played paired games from Standard Chess (<code>#518</code>) and shuffled Chess960 starts against fixed-node Fairy-Stockfish anchors under identical Protocol v3 prompts. Splitting Stockfish depth-14 move error into opening plies (1–16) vs. middlegame/endgame (17+) isolates opening-book memorization directly.
+        </p>
+      </div>
+      <div class="table-wrap" id="opening-gap-table-host"></div>
+      <p class="viz-footnote" id="opening-gap-note">
+        Standard Chess (#518) games are excluded from Chess960 Elo ratings and analyzed solely as an opening-book memorization control.
+      </p>
+    </section>
+
+    <!-- BAND 3: PRE-REGISTERED WITHIN-MODEL FACTORIAL HARNESS STUDY -->
     <section class="band" id="factorial">
       <div class="band-head">
         <p class="kicker" id="factorial-kicker">Within-Model 3×4 Factorial Study · 72 Paired Games · Stockfish Depth-14 WPL Audit</p>
@@ -1032,7 +1114,7 @@
         <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
         <h2 id="thinking-headline">Elevated reasoning effort trends higher in Chess960 Elo</h2>
         <p>
-          Three model families (Anthropic Haiku 5.5, OpenAI GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. Point estimates rise with effort — and on GPT-OSS 120B (high), non-forfeit chess strength jumps to 794 Elo even as 32k-token overthinking forfeits pull overall Elo down to 336.
+          Four model families (Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. Haiku 5.5, GPT-6 Luna, and GPT-OSS 120B rise sharply with effort — and on GPT-OSS 120B (high), non-forfeit chess strength jumps to 795 Elo even as 32k-token overthinking forfeits pull overall Elo down to 370 — while Sonnet 5.5 stays statistically flat within overlapping CIs.
         </p>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
@@ -1131,6 +1213,7 @@
           <a href="data.json" target="_blank" rel="noopener">data.json</a> ·
           <a href="dataset/games_v3.jsonl" target="_blank" rel="noopener">games_v3.jsonl</a> ·
           <a href="dataset/games.jsonl" target="_blank" rel="noopener">games.jsonl (v2)</a> ·
+          <a href="dataset/opening_gap.json" target="_blank" rel="noopener">opening_gap.json</a> ·
           <a href="dataset/factorial_summary.json" target="_blank" rel="noopener">factorial_summary.json</a> ·
           <a href="dataset/anchors_10000n.json" target="_blank" rel="noopener">anchors_10000n.json</a> ·
           <a href="dataset/manifest.json" target="_blank" rel="noopener">manifest.json</a>
@@ -1151,7 +1234,7 @@
     };
 
     const ELO_MIN = -100;
-    const ELO_MAX = 1400;
+    const ELO_MAX = 1550;
     const CLEAN_OPENING_PROMPT = 420;
     const OVERHEAD_THRESHOLD = 1000;
     const CLEAN_OPENING_PROMPT_V3 = 1300;
@@ -1217,11 +1300,13 @@
       }
 
       const map = {
+        "claude-opus-5-5": "Claude Opus 5.5",
         "claude-sonnet-5-5": "Claude Sonnet 5.5",
         "claude-haiku-5-5": "Claude Haiku 5.5",
         "gpt-6-luna": "GPT-6 Luna",
         "gpt-oss-120b": "GPT-OSS 120B",
         "minimax-m3.1-flash": "MiniMax M3.1 Flash",
+        "gemini-3.6-flash": "Gemini 3.6 Flash",
         "amazon-ergo": "Amazon Ergo",
         "zai-glm-5-3-flash": "GLM 5.3 Flash",
         "mistral-large-4": "Mistral Large 4",
@@ -1317,18 +1402,22 @@
       const kicker = document.getElementById("hero-kicker");
       const calCount = (p.calibration_10kn && p.calibration_10kn.total_games) || 560;
       const facCount = (p.factorial && p.factorial.total_games) || 0;
-      const v2Count = (p.v2_archive && p.v2_archive.total_games) || 0;
-      const totalVerified = p.total_games + facCount + v2Count;
-      kicker.textContent = `PROTOCOL V${p.schema_version || 3} · ${p.total_games} SWISS GAMES · ${facCount} FACTORIAL GAMES · ${calCount} FIXED-NODE CALIBRATION GAMES`;
+      const games = p.games || [];
+      const forfeits = games.filter((e) => e.game && e.game.forfeited_by != null).length;
+      const compPct = games.length ? Math.round(((games.length - forfeits) / games.length) * 100) : 100;
+      kicker.textContent = `PROTOCOL V${p.schema_version || 3} · ${p.total_games} GAMES · ${facCount} FACTORIAL GAMES · ${calCount} FIXED-NODE CALIBRATION GAMES`;
 
       const standfirst = document.getElementById("hero-standfirst");
       standfirst.innerHTML = "";
       if (leader) {
         const info = formatModel(leader.name, "llm");
+        const forfeitPhrase = forfeits === 0
+          ? "100% completion, 0 forfeits"
+          : `${compPct}% completion, ${forfeits} forfeits`;
         standfirst.append(
           "In Chess960, shuffled starting back ranks neutralize memorized opening books, forcing models to reason from move one under strict king-captures-rook castling rules. Across ",
-          el("strong", {}, `${p.total_games} Protocol v3 Swiss games`),
-          " (100% completion, 0 forfeits, fixed-node 10k anchors), ",
+          el("strong", {}, `${p.total_games} Protocol v3 games`),
+          ` (${forfeitPhrase}, fixed-node 10k anchors), `,
           el("strong", {}, info.full),
           " leads at ",
           el("strong", {}, `${Math.round(leader.elo)} Elo`),
@@ -1336,6 +1425,67 @@
           el("strong", {}, `${fmtUsd(leader.avg_cost_usd_per_game, 2)}/game`),
           "."
         );
+      }
+    }
+
+    function renderOpeningGap(p) {
+      const section = document.getElementById("opening-gap");
+      const og = p.opening_gap;
+      if (!og || !og.by_model || !(og.models || []).length) {
+        section.style.display = "none";
+        return;
+      }
+      section.style.display = "";
+      const agg = og.aggregate || {};
+      const nModels = (og.models || []).length;
+      const worseCnt = agg.opening_cpl_worse_in_960_count;
+      const signP = agg.opening_cpl_sign_test_p;
+      document.getElementById("opening-gap-kicker").textContent =
+        `Opening-Book Control · ${og.total_518_games} Standard (#518) vs. Chess960 Games · Stockfish Depth-${og.wpl_depth || 14} Audit`;
+      if (worseCnt != null && signP != null) {
+        document.getElementById("opening-gap-headline").textContent =
+          `${worseCnt} of ${nModels} models show sharper openings in Standard Chess than Chess960 (sign p = ${signP.toFixed(3)})`;
+      }
+
+      const host = document.getElementById("opening-gap-table-host");
+      host.innerHTML = "";
+      const rows = (og.models || []).map((m) => {
+        const info = formatModel(m, "llm");
+        const s5 = og.by_model[m].standard_518 || {};
+        const s9 = og.by_model[m].chess960 || {};
+        const ratio = (s5.opening_median_cpl > 0 && s9.opening_median_cpl != null)
+          ? `${(s9.opening_median_cpl / s5.opening_median_cpl).toFixed(1)}×`
+          : "—";
+        return el("tr", {}, [
+          el("td", { class: "left", style: "font-family:var(--sans);font-weight:500;color:var(--ink);" }, info.full),
+          el("td", {}, `${fmtNum(s5.opening_median_cpl, 1)} cp`),
+          el("td", { style: "color:var(--accent);font-weight:600;" }, `${fmtNum(s9.opening_median_cpl, 1)} cp`),
+          el("td", { style: "font-weight:600;" }, ratio),
+          el("td", {}, fmtNum(s5.opening_mean_wpl, 3)),
+          el("td", {}, fmtNum(s9.opening_mean_wpl, 3)),
+          el("td", {}, `${fmtNum(s5.mid_median_cpl, 0)} → ${fmtNum(s9.mid_median_cpl, 0)} cp`),
+        ]);
+      });
+
+      host.appendChild(el("table", { class: "mini-table" }, [
+        el("thead", {}, el("tr", {}, [
+          el("th", { class: "left" }, "Model"),
+          el("th", {}, "#518 Open CPL"),
+          el("th", {}, "960 Open CPL"),
+          el("th", {}, "960 / 518"),
+          el("th", {}, "#518 Open WPL"),
+          el("th", {}, "960 Open WPL"),
+          el("th", {}, "Midgame CPL (518→960)"),
+        ])),
+        el("tbody", {}, rows),
+      ]));
+
+      if (agg.mean_opening_median_cpl_518 != null && agg.mean_opening_median_cpl_960 != null) {
+        const midPart = agg.mean_mid_median_cpl_518 != null && agg.mean_mid_median_cpl_960 != null
+          ? ` Once out of book (plies 17+), aggregate middlegame median CPL is identical (${agg.mean_mid_median_cpl_518.toFixed(1)} vs ${agg.mean_mid_median_cpl_960.toFixed(1)} cp).`
+          : "";
+        document.getElementById("opening-gap-note").textContent =
+          `Across ${nModels} paired models, aggregate opening median CPL (plies 1–16) jumps from ${agg.mean_opening_median_cpl_518.toFixed(1)} cp on Standard Chess (#518) to ${agg.mean_opening_median_cpl_960.toFixed(1)} cp on Chess960 (exact two-sided sign test p = ${signP != null ? signP.toFixed(4) : "—"}).${midPart} #518 control games are excluded from Chess960 Elo ratings.`;
       }
     }
 
@@ -1455,14 +1605,16 @@
       const headerCell = document.getElementById("ruler-header");
       headerCell.innerHTML = "";
       const hSvg = svgEl("svg", { viewBox: `0 0 ${rulerW} 30`, width: rulerW, height: 30, style: "display:block;width:100%;max-width:300px;height:30px;overflow:visible;" });
-      hSvg.appendChild(svgEl("text", { x: padL, y: 9, "font-size": 9.5, "font-weight": 600, fill: "#858179", "letter-spacing": "0.06em" }, "ANCHORED ELO SCALE (95% CI) · FSF ANCHORS"));
+      hSvg.appendChild(svgEl("text", { x: padL, y: 9, "font-size": 9.5, "font-weight": 600, fill: "var(--ink-3)", "letter-spacing": "0.06em" }, "ANCHORED ELO SCALE (95% CI) · FSF ANCHORS"));
       for (const r of refs) {
         const x = sx(r.elo);
-        hSvg.appendChild(svgEl("line", { x1: x, y1: 24, x2: x, y2: 30, stroke: "#B5B0A6", "stroke-width": 1 }));
+        hSvg.appendChild(svgEl("line", { x1: x, y1: 24, x2: x, y2: 30, stroke: "var(--draw)", "stroke-width": 1 }));
+        const align = r.elo < 0 ? "start" : r.short === "900" ? "end" : r.short === "1200" ? "start" : "middle";
+        const dx = r.short === "900" ? -2 : r.short === "1200" ? 2 : 0;
         hSvg.appendChild(svgEl("text", {
-          x, y: 21,
-          "text-anchor": r.elo < 0 ? "start" : r.elo > 850 ? "end" : "middle",
-          "font-family": "var(--mono)", "font-size": 8.5, fill: "#858179"
+          x: x + dx, y: 21,
+          "text-anchor": align,
+          "font-family": "var(--mono)", "font-size": 8.5, fill: "var(--ink-3)"
         }, r.short));
       }
       headerCell.appendChild(hSvg);
@@ -1542,28 +1694,28 @@
           const rx = sx(ref.elo);
           svg.appendChild(svgEl("line", {
             x1: rx, y1: 0, x2: rx, y2: rowH,
-            stroke: ref.key.includes("900") ? "#D3CCC0" : "#E8E3DA",
+            stroke: "var(--rule)",
             "stroke-width": 1,
             "stroke-dasharray": ref.key === "Random" ? "2 2" : null,
           }));
         }
         // Subtle horizontal baseline
-        svg.appendChild(svgEl("line", { x1: padL, y1: midY, x2: rulerW - padR, y2: midY, stroke: "#ECE7DE", "stroke-width": 1 }));
+        svg.appendChild(svgEl("line", { x1: padL, y1: midY, x2: rulerW - padR, y2: midY, stroke: "var(--rule)", "stroke-width": 1 }));
 
         // 95% CI whisker
         if (r.elo_ci_low != null && r.elo_ci_high != null) {
           const x1 = sx(r.elo_ci_low);
           const x2 = sx(r.elo_ci_high);
-          const strokeCol = isLeader ? "#C83E2B" : "#6B6760";
-          svg.appendChild(svgEl("line", { x1, y1: midY, x2, y2: midY, stroke: strokeCol, "stroke-width": 2, opacity: isLeader ? 0.55 : 0.45 }));
-          svg.appendChild(svgEl("line", { x1, y1: midY - 3.5, x2: x1, y2: midY + 3.5, stroke: strokeCol, "stroke-width": 1.2, opacity: 0.6 }));
-          svg.appendChild(svgEl("line", { x1: x2, y1: midY - 3.5, x2: x2, y2: midY + 3.5, stroke: strokeCol, "stroke-width": 1.2, opacity: 0.6 }));
+          const strokeCol = isLeader ? "var(--accent)" : "var(--ink-3)";
+          svg.appendChild(svgEl("line", { x1, y1: midY, x2, y2: midY, stroke: strokeCol, "stroke-width": 2, opacity: isLeader ? 0.6 : 0.55 }));
+          svg.appendChild(svgEl("line", { x1, y1: midY - 3.5, x2: x1, y2: midY + 3.5, stroke: strokeCol, "stroke-width": 1.2, opacity: 0.7 }));
+          svg.appendChild(svgEl("line", { x1: x2, y1: midY - 3.5, x2: x2, y2: midY + 3.5, stroke: strokeCol, "stroke-width": 1.2, opacity: 0.7 }));
         }
         // Elo dot
         const cx = sx(r.elo);
         svg.appendChild(svgEl("circle", {
           cx, cy: midY, r: isLeader ? 5 : 4.2,
-          fill: isLeader ? "#C83E2B" : "#171614",
+          fill: isLeader ? "var(--accent)" : "var(--ink)",
         }));
         rulerTd.appendChild(svg);
         tr.appendChild(rulerTd);
@@ -1682,12 +1834,13 @@
       }
 
       const deltas = pairs.map((pr) => Math.round(pr.high.m.elo - pr.low.m.elo));
+      const fmtDelta = (d) => (d >= 0 ? `+${d}` : `−${Math.abs(d)}`);
       const minD = Math.min(...deltas);
       const maxD = Math.max(...deltas);
       document.getElementById("thinking-headline").textContent =
         pairs.length > 1
-          ? `Higher reasoning effort trends +${minD} to +${maxD} Elo higher (preliminary)`
-          : `Higher reasoning effort trends +${maxD} Elo higher (preliminary)`;
+          ? `Higher reasoning effort shifts Chess960 Elo by ${fmtDelta(minD)} to ${fmtDelta(maxD)} (preliminary)`
+          : `Higher reasoning effort shifts Chess960 Elo by ${fmtDelta(maxD)} (preliminary)`;
 
       const W = 832;
       const padL = 148;
@@ -1705,7 +1858,7 @@
         id: "arrow-accent", viewBox: "0 0 10 10", refX: 8, refY: 5,
         markerWidth: 6.5, markerHeight: 6.5, orient: "auto",
       });
-      marker.appendChild(svgEl("path", { d: "M 0 1.5 L 8.5 5 L 0 8.5 z", fill: "#C83E2B" }));
+      marker.appendChild(svgEl("path", { d: "M 0 1.5 L 8.5 5 L 0 8.5 z", fill: "var(--accent)" }));
       defs.appendChild(marker);
       svg.appendChild(defs);
 
@@ -1714,7 +1867,7 @@
         const x = sx(ref.elo);
         svg.appendChild(svgEl("line", {
           x1: x, y1: padT - 6, x2: x, y2: H - 22,
-          stroke: ref.key.includes("900") ? "#D3CCC0" : "#E5E0D6",
+          stroke: ref.key.includes("900") ? "var(--rule-strong)" : "var(--rule)",
           "stroke-width": 1,
           "stroke-dasharray": ref.key === "Random" ? "2 3" : "3 3",
         }));
@@ -1722,7 +1875,7 @@
         const dx = ref.key.includes("900") ? -4 : ref.key.includes("1200") ? 4 : 0;
         svg.appendChild(svgEl("text", {
           x: x + dx, y: 14, "text-anchor": anchorAlign,
-          "font-family": "var(--mono)", "font-size": 10, fill: "#858179",
+          "font-family": "var(--mono)", "font-size": 10, fill: "var(--ink-3)",
         }, ref.label));
       }
 
@@ -1735,12 +1888,12 @@
         const dCostStr = dCost >= 0.01 ? `+$${dCost.toFixed(2)}/g` : `+$${dCost.toFixed(3)}/g`;
 
         // Row baseline
-        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#ECE7DE", "stroke-width": 1 }));
+        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "var(--rule)", "stroke-width": 1 }));
 
         // Family title + mistakes comparison on left
         svg.appendChild(svgEl("text", {
           x: padL - 16, y: y - 2, "text-anchor": "end",
-          "font-family": "var(--sans)", "font-size": 14, "font-weight": 600, fill: "#171614",
+          "font-family": "var(--sans)", "font-size": 14, "font-weight": 600, fill: "var(--ink)",
         }, pr.low.info.title));
 
         const mLow = pr.low.m.mistakes_per_game;
@@ -1752,54 +1905,64 @@
             : `${fmtUsd(pr.low.m.avg_cost_usd_per_game, 3)} → ${fmtUsd(pr.high.m.avg_cost_usd_per_game, 3)}/g`;
         svg.appendChild(svgEl("text", {
           x: padL - 16, y: y + 15, "text-anchor": "end",
-          "font-family": "var(--mono)", "font-size": 10.5, fill: "#858179",
+          "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
         }, subNote));
 
-        // Connecting arrow shaft
-        svg.appendChild(svgEl("line", {
-          x1: x1 + 7, y1: y, x2: x2 - 11, y2: y,
-          stroke: "#C83E2B", "stroke-width": 2.4,
-          "marker-end": "url(#arrow-accent)",
-        }));
+        // Connecting arrow shaft (supports positive and negative shifts)
+        const dir = x2 >= x1 ? 1 : -1;
+        const shaftSpan = Math.abs(x2 - x1);
+        if (shaftSpan >= 18) {
+          svg.appendChild(svgEl("line", {
+            x1: x1 + dir * 7, y1: y, x2: x2 - dir * 11, y2: y,
+            stroke: dElo >= 0 ? "var(--accent)" : "var(--ink-3)", "stroke-width": 2.4,
+            "marker-end": dElo >= 0 ? "url(#arrow-accent)" : undefined,
+          }));
+        }
 
         // Optional medium waypoint dot (e.g. GPT-OSS 120B low -> medium -> high)
         if (pr.mid) {
           const xm = sx(pr.mid.m.elo);
           svg.appendChild(svgEl("circle", {
-            cx: xm, cy: y, r: 5, fill: "#FAF8F4", stroke: "#C83E2B", "stroke-width": 1.8,
+            cx: xm, cy: y, r: 5, fill: "var(--bg)", stroke: "var(--accent)", "stroke-width": 1.8,
           }));
           svg.appendChild(svgEl("text", {
             x: xm, y: y + 34, "text-anchor": "middle",
-            "font-family": "var(--mono)", "font-size": 10, fill: "#858179",
+            "font-family": "var(--mono)", "font-size": 10, fill: "var(--ink-3)",
           }, `${pr.mid.info.effort} · ${Math.round(pr.mid.m.elo)} (100% comp.)`));
         }
 
+        const tight = Math.abs(x2 - x1) < 72;
+        const lowAnchor = tight ? (x1 <= x2 ? "end" : "start") : "middle";
+        const highAnchor = tight ? (x2 >= x1 ? "start" : "end") : "middle";
+        const lowDx = tight ? (x1 <= x2 ? -8 : 8) : 0;
+        const highDx = tight ? (x2 >= x1 ? 8 : -8) : 0;
+
         // Hollow start dot (base/low)
         svg.appendChild(svgEl("circle", {
-          cx: x1, cy: y, r: 6, fill: "#FAF8F4", stroke: "#4E4C47", "stroke-width": 2,
+          cx: x1, cy: y, r: 6, fill: "var(--bg)", stroke: "var(--ink-2)", "stroke-width": 2,
         }));
         svg.appendChild(svgEl("text", {
-          x: x1, y: y + 21, "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 11, fill: "#4E4C47",
+          x: x1 + lowDx, y: y + 21, "text-anchor": lowAnchor,
+          "font-family": "var(--mono)", "font-size": 11, fill: "var(--ink-2)",
         }, `${pr.low.info.effort} · ${Math.round(pr.low.m.elo)}`));
 
         // Solid end dot (thinking/high)
         svg.appendChild(svgEl("circle", {
-          cx: x2, cy: y, r: 6.5, fill: "#C83E2B",
+          cx: x2, cy: y, r: 6.5, fill: dElo >= 0 ? "var(--accent)" : "var(--ink)",
         }));
         svg.appendChild(svgEl("text", {
-          x: x2, y: y + 21, "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 11.5, "font-weight": 700, fill: "#C83E2B",
+          x: x2 + highDx, y: y + 21, "text-anchor": highAnchor,
+          "font-family": "var(--mono)", "font-size": 11.5, "font-weight": 700, fill: dElo >= 0 ? "var(--accent)" : "var(--ink)",
         }, `${pr.high.info.effort} · ${Math.round(pr.high.m.elo)}`));
 
-        // Centered +Δ Elo annotation above arrow
+        // Centered Δ Elo annotation above arrow
         const midX = (x1 + x2) / 2;
         const deltaLbl = pr.high.m.completion_rate < 90 && pr.high.m.elo_no_forfeits != null
-          ? `+${dElo} overall / +${Math.round(pr.high.m.elo_no_forfeits - pr.low.m.elo)} excl. forf. (${dCostStr})`
-          : `+${dElo} Elo (${dCostStr})`;
+          ? `${fmtDelta(dElo)} overall / ${fmtDelta(Math.round(pr.high.m.elo_no_forfeits - pr.low.m.elo))} excl. forf. (${dCostStr})`
+          : `${fmtDelta(dElo)} Elo (${dCostStr})`;
         svg.appendChild(svgEl("text", {
           x: midX, y: y - 13, "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 12, "font-weight": 700, fill: "#C83E2B",
+          "font-family": "var(--mono)", "font-size": 12, "font-weight": 700, fill: dElo >= 0 ? "var(--accent)" : "var(--ink-2)",
         }, deltaLbl));
       });
 
@@ -1808,7 +1971,7 @@
         const x = sx(tick);
         svg.appendChild(svgEl("text", {
           x, y: H - 4, "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 10, fill: "#858179",
+          "font-family": "var(--mono)", "font-size": 10, fill: "var(--ink-3)",
         }, String(tick)));
       }
 
@@ -1830,12 +1993,12 @@
       const padB = 46;
 
       const isV3 = (p.schema_version || 2) >= 3;
-      const minCost = isV3 ? 0.02 : 0.015;
-      const maxCost = isV3 ? 0.85 : 0.55;
+      const minCost = isV3 ? 0.01 : 0.015;
+      const maxCost = isV3 ? 2.0 : 0.55;
       const minLog = Math.log10(minCost);
       const maxLog = Math.log10(maxCost);
       const minElo = 0;
-      const maxElo = isV3 ? 1350 : 900;
+      const maxElo = isV3 ? 1450 : 900;
 
       const sx = (c) => padL + ((Math.log10(Math.max(minCost, Math.min(maxCost, c))) - minLog) / (maxLog - minLog)) * (W - padL - padR);
       const sy = (e) => H - padB - ((Math.max(minElo, Math.min(maxElo, e)) - minElo) / (maxElo - minElo)) * (H - padT - padB);
@@ -1843,13 +2006,13 @@
       const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
 
       // Y-axis gridlines & labels
-      const yTicks = isV3 ? [0, 200, 400, 600, 800, 1000, 1200] : [0, 200, 400, 600, 800];
+      const yTicks = isV3 ? [0, 300, 600, 900, 1200] : [0, 200, 400, 600, 800];
       for (const e of yTicks) {
         const y = sy(e);
-        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "#ECE7DE", "stroke-width": 1 }));
+        svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "var(--rule)", "stroke-width": 1 }));
         svg.appendChild(svgEl("text", {
           x: padL - 10, y: y + 3.5, "text-anchor": "end",
-          "font-family": "var(--mono)", "font-size": 10.5, fill: "#858179",
+          "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
         }, String(e)));
       }
 
@@ -1869,31 +2032,31 @@
         const y = sy(er.elo);
         svg.appendChild(svgEl("line", {
           x1: padL, y1: y, x2: W - padR, y2: y,
-          stroke: "#D4CEC2", "stroke-width": 1, "stroke-dasharray": "3 3",
+          stroke: "var(--rule)", "stroke-width": 1, "stroke-dasharray": "3 3",
         }));
         svg.appendChild(svgEl("text", {
           x: W - padR, y: y - 4, "text-anchor": "end",
-          "font-family": "var(--mono)", "font-size": 9.5, fill: "#858179",
+          "font-family": "var(--mono)", "font-size": 9.5, fill: "var(--ink-3)",
         }, er.label));
       }
 
       // Log X-axis ticks
-      const xTicks = isV3 ? [0.025, 0.05, 0.10, 0.20, 0.40, 0.75] : [0.02, 0.05, 0.10, 0.20, 0.40];
+      const xTicks = isV3 ? [0.015, 0.05, 0.15, 0.50, 1.50] : [0.02, 0.05, 0.10, 0.20, 0.40];
       for (const c of xTicks) {
         const x = sx(c);
-        svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "#F0ECE4", "stroke-width": 1 }));
-        svg.appendChild(svgEl("line", { x1: x, y1: H - padB, x2: x, y2: H - padB + 5, stroke: "#B5B0A6", "stroke-width": 1 }));
+        svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "var(--rule)", "stroke-width": 1, opacity: 0.6 }));
+        svg.appendChild(svgEl("line", { x1: x, y1: H - padB, x2: x, y2: H - padB + 5, stroke: "var(--ink-3)", "stroke-width": 1 }));
         svg.appendChild(svgEl("text", {
           x, y: H - padB + 18, "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 10.5, fill: "#858179",
+          "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
         }, `$${c.toFixed(2)}`));
       }
 
       // Axis baselines & captions
-      svg.appendChild(svgEl("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "#B5B0A6", "stroke-width": 1 }));
+      svg.appendChild(svgEl("line", { x1: padL, y1: H - padB, x2: W - padR, y2: H - padB, stroke: "var(--ink-3)", "stroke-width": 1 }));
       svg.appendChild(svgEl("text", {
         x: (padL + W - padR) / 2, y: H - 6, "text-anchor": "middle",
-        "font-family": "var(--mono)", "font-size": 10.5, fill: "#858179",
+        "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
       }, "Estimated Public API Cost / Game (USD, log scale)"));
 
       // Compute non-dominated Pareto frontier (sorted by cost ascending, strictly increasing Elo)
@@ -1921,13 +2084,13 @@
         const lastF = frontier[frontier.length - 1];
         pathD += ` L ${W - padR} ${sy(lastF.elo)}`;
         svg.appendChild(svgEl("path", {
-          d: pathD, fill: "none", stroke: "#C83E2B", "stroke-width": 1.6, opacity: 0.75,
+          d: pathD, fill: "none", stroke: "var(--accent)", "stroke-width": 1.6, opacity: 0.75,
         }));
         svg.appendChild(svgEl("text", {
           x: sx(0.16),
           y: sy(lastF.elo) - 7,
           "text-anchor": "middle",
-          "font-family": "var(--mono)", "font-size": 9.5, "font-weight": 600, fill: "#C83E2B",
+          "font-family": "var(--mono)", "font-size": 9.5, "font-weight": 600, fill: "var(--accent)",
         }, "PARETO FRONTIER"));
       }
 
@@ -1946,7 +2109,7 @@
           svg.appendChild(svgEl("line", {
             x1: sx(a.avg_cost_usd_per_game), y1: sy(a.elo),
             x2: sx(b.avg_cost_usd_per_game), y2: sy(b.elo),
-            stroke: "#4E4C47", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.5,
+            stroke: "var(--ink-2)", "stroke-width": 1.2, "stroke-dasharray": "4 3", opacity: 0.5,
           }));
         }
       }
@@ -1955,8 +2118,17 @@
       function labelPos(r, info) {
         const cx = sx(r.avg_cost_usd_per_game);
         const cy = sy(r.elo);
+        if (info.familyKey === "claude-opus-5-5") {
+          return { x: cx - 10, y: cy + 4, anchor: "end" };
+        }
+        if (info.familyKey === "claude-sonnet-5-5" && info.effort === "high") {
+          return { x: cx - 10, y: cy + 14, anchor: "end" };
+        }
         if (info.familyKey === "claude-sonnet-5-5") {
           return { x: cx - 10, y: cy - 10, anchor: "end" };
+        }
+        if (info.familyKey === "minimax-m3.1-flash") {
+          return { x: cx + 10, y: cy - 8, anchor: "start" };
         }
         if (info.familyKey === "claude-haiku-5-5" && info.effort === "high") {
           return { x: cx - 10, y: cy + 18, anchor: "end" };
@@ -2009,8 +2181,8 @@
         const onFrontier = frontierSet.has(r.name);
         svg.appendChild(svgEl("circle", {
           cx, cy, r: r.name === leader.name ? 6.5 : 5,
-          fill: onFrontier ? "#C83E2B" : "#171614",
-          stroke: "#FAF8F4", "stroke-width": 1.5,
+          fill: onFrontier ? "var(--accent)" : "var(--ink)",
+          stroke: "var(--bg)", "stroke-width": 1.5,
         }));
 
         const lp = labelPos(r, info);
@@ -2018,7 +2190,7 @@
           x: lp.x, y: lp.y, "text-anchor": lp.anchor,
           "font-family": "var(--sans)", "font-size": 12,
           "font-weight": onFrontier ? 600 : 500,
-          fill: onFrontier ? "#171614" : "#4E4C47",
+          fill: onFrontier ? "var(--ink)" : "var(--ink-2)",
         }, `${info.full} (${Math.round(r.elo)} · ${fmtUsd(r.avg_cost_usd_per_game, 2)})`));
 
         // Explicit callout beneath dominated high-cost outlier
@@ -2027,7 +2199,7 @@
           const gap = Math.round(leader.elo - r.elo);
           svg.appendChild(svgEl("text", {
             x: cx + 6, y: cy + 22, "text-anchor": "end",
-            "font-family": "var(--mono)", "font-size": 10.5, fill: "#858179",
+            "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
           }, `${mult}× cost of leader, −${gap} Elo below frontier`));
         }
       }
@@ -2080,7 +2252,36 @@
       const games = p.games || [];
       const presets = [];
 
-      // Preset 1 (v3): Sonnet 5.5 holding a 200-ply draw vs FSF-Elo1500-10000n
+      // Preset 1 (v3): Opus 5.5 checkmating FSF-Elo1500-10000n as Black
+      const opusWinIdx = games.findIndex((e) =>
+        e.game.black_name.includes("claude-opus") &&
+        e.game.white_name.includes("FSF-Elo1500") &&
+        e.game.winner === "black"
+      );
+      if (opusWinIdx >= 0) {
+        presets.push({
+          id: "opus-vs-fsf1500",
+          label: "Opus 5.5 beats FSF-1500",
+          gameIdx: opusWinIdx,
+          startPly: Math.min(24, games[opusWinIdx].game.plies.length),
+        });
+      }
+
+      // Preset 2 (v3): Opus 5.5 vs Sonnet 5.5 H2H showdown
+      const opusSonnetIdx = games.findIndex((e) =>
+        e.game.white_name.includes("claude-opus") &&
+        e.game.black_name.includes("claude-sonnet-5-5(low)")
+      );
+      if (opusSonnetIdx >= 0) {
+        presets.push({
+          id: "opus-vs-sonnet",
+          label: "Opus 5.5 vs. Sonnet 5.5",
+          gameIdx: opusSonnetIdx,
+          startPly: Math.min(16, games[opusSonnetIdx].game.plies.length),
+        });
+      }
+
+      // Preset 3 (v3): Sonnet 5.5 holding a 200-ply draw vs FSF-Elo1500-10000n
       const v3DrawIdx = games.findIndex((e) =>
         e.game.white_name.includes("claude-sonnet") &&
         e.game.black_name.includes("FSF-Elo1500") &&
@@ -2521,6 +2722,7 @@
       }
       renderMasthead(payload);
       renderLeaderboard(payload);
+      renderOpeningGap(payload);
       renderFactorial(payload);
       renderThinkingLiftChart(payload);
       renderCostEloChart(payload);
@@ -2528,6 +2730,24 @@
       renderReplayStage(payload);
       renderAppendices(payload);
     }
+
+    // Theme toggle (respects prefers-color-scheme by default)
+    (function initTheme() {
+      const btn = document.getElementById("theme-toggle");
+      if (!btn) return;
+      const isDark = () => {
+        const cur = document.documentElement.getAttribute("data-theme");
+        if (cur === "dark") return true;
+        if (cur === "light") return false;
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      };
+      const syncLabel = () => { btn.textContent = isDark() ? "Light" : "Dark"; };
+      syncLabel();
+      btn.addEventListener("click", () => {
+        document.documentElement.setAttribute("data-theme", isDark() ? "light" : "dark");
+        syncLabel();
+      });
+    })();
 
     // Wire interactions
     document.querySelectorAll("#models-table thead th.sortable").forEach((th) => {

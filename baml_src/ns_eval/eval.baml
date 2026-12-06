@@ -213,6 +213,9 @@ function model_price_per_million(base_model: string) -> (float, float)? throws n
     if (m.includes("mimo")) {
         return (0.10, 0.40);
     }
+    if (m.includes("gemini") && m.includes("flash")) {
+        return (0.15, 0.60);
+    }
     if (m.includes("haiku")) {
         return (0.80, 4.00);
     }

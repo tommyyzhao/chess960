@@ -389,14 +389,172 @@ def analyze_factorial(factorial_dir: Path, wpl_depth: int, workers: int, skip_wp
     return summary
 
 
+def analyze_opening_gap(games_v3_dir: Path, out_dir: Path, wpl_depth: int, workers: int, skip_wpl: bool) -> dict[str, Any]:
+    """Compare Standard Chess (#518) vs Chess960 within-model across Protocol v3 games,
+    splitting Stockfish depth-14 WPL & CPL into Opening (plies 0..15) vs Middlegame/Endgame (plies 16+)."""
+    all_files = sorted(glob.glob(str(games_v3_dir / "game_*.json")))
+    games_518: list[tuple[str, dict[str, Any]]] = []
+    games_960: list[tuple[str, dict[str, Any]]] = []
+    models_with_518: set[str] = set()
+
+    for f in all_files:
+        g = json.loads(Path(f).read_text())
+        if g["position_id"] == 518:
+            games_518.append((f, g))
+            for s in ("white", "black"):
+                if g[f"{s}_kind"] == "llm":
+                    models_with_518.add(g[f"{s}_name"])
+        else:
+            games_960.append((f, g))
+
+    # Audit all #518 games + up to 12 anchor-matched Chess960 games per model with #518
+    audit_targets: list[str] = [f for f, _ in games_518]
+    per_m_960: dict[str, list[str]] = defaultdict(list)
+    for f, g in games_960:
+        for s in ("white", "black"):
+            if g[f"{s}_kind"] == "llm" and g[f"{s}_name"] in models_with_518:
+                # Prefer games against engine anchors for apples-to-apples comparison
+                other_kind = g["black_kind" if s == "white" else "white_kind"]
+                if other_kind != "llm":
+                    per_m_960[g[f"{s}_name"]].append(f)
+    for m, flist in per_m_960.items():
+        for f in sorted(flist)[:12]:
+            if f not in audit_targets:
+                audit_targets.append(f)
+
+    cache_path = out_dir / "opening_gap_wpl.json"
+    wpl_cache: dict[str, Any] = {}
+    if cache_path.exists():
+        try:
+            cached = json.loads(cache_path.read_text())
+            if cached.get("depth") == wpl_depth:
+                wpl_cache = cached.get("games", {})
+        except Exception:
+            wpl_cache = {}
+
+    if not skip_wpl:
+        todo = [f for f in audit_targets if f not in wpl_cache]
+        if todo:
+            sf_path = find_stockfish()
+            print(f"Auditing {len(todo)} games for #518 vs Chess960 opening gap (depth={wpl_depth}, {workers} workers)...", flush=True)
+            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
+                for res in ex.map(audit_one_game, [(f, wpl_depth, sf_path) for f in todo]):
+                    wpl_cache[res["file"]] = res
+            cache_path.write_text(json.dumps({"depth": wpl_depth, "games": wpl_cache}, indent=2))
+
+    def collect_stats(model: str, file_games: list[tuple[str, dict[str, Any]]], engine_only: bool = True) -> dict[str, Any]:
+        scores: list[float] = []
+        open_wpl: list[float] = []
+        open_cpl: list[float] = []
+        mid_wpl: list[float] = []
+        mid_cpl: list[float] = []
+        for f, g in file_games:
+            for side in ("white", "black"):
+                if g[f"{side}_kind"] != "llm" or g[f"{side}_name"] != model:
+                    continue
+                other_kind = g["black_kind" if side == "white" else "white_kind"]
+                if engine_only and other_kind == "llm":
+                    continue
+                w = g["winner"]
+                scores.append(1.0 if w == side else (0.5 if w == "draw" else 0.0))
+                aud = wpl_cache.get(f)
+                if aud:
+                    for pm in aud.get("plies", []):
+                        if pm["side"] != side:
+                            continue
+                        if pm["ply"] < 16:
+                            open_wpl.append(pm["wpl"])
+                            open_cpl.append(pm["cpl"])
+                        else:
+                            mid_wpl.append(pm["wpl"])
+                            mid_cpl.append(pm["cpl"])
+        return {
+            "games": len(scores),
+            "score_pct": round(100.0 * sum(scores) / len(scores), 1) if scores else None,
+            "opening_plies": len(open_wpl),
+            "opening_mean_wpl": round(sum(open_wpl) / len(open_wpl), 4) if open_wpl else None,
+            "opening_median_cpl": round(statistics.median(open_cpl), 1) if open_cpl else None,
+            "mid_plies": len(mid_wpl),
+            "mid_mean_wpl": round(sum(mid_wpl) / len(mid_wpl), 4) if mid_wpl else None,
+            "mid_median_cpl": round(statistics.median(mid_cpl), 1) if mid_cpl else None,
+        }
+
+    models_sorted = sorted(models_with_518)
+    per_model = {}
+    agg_518_open, agg_960_open = [], []
+    agg_518_open_cpl, agg_960_open_cpl = [], []
+    agg_518_mid, agg_960_mid = [], []
+    agg_518_mid_cpl, agg_960_mid_cpl = [], []
+    score_diffs = []
+    open_wpl_diffs = []
+    open_cpl_diffs = []
+    mid_wpl_diffs = []
+
+    for m in models_sorted:
+        s518 = collect_stats(m, games_518, engine_only=True)
+        s960 = collect_stats(m, games_960, engine_only=True)
+        per_model[m] = {"standard_518": s518, "chess960": s960}
+        if s518["score_pct"] is not None and s960["score_pct"] is not None:
+            score_diffs.append(s518["score_pct"] - s960["score_pct"])
+        if s518["opening_mean_wpl"] is not None and s960["opening_mean_wpl"] is not None:
+            agg_518_open.append(s518["opening_mean_wpl"])
+            agg_960_open.append(s960["opening_mean_wpl"])
+            open_wpl_diffs.append(s960["opening_mean_wpl"] - s518["opening_mean_wpl"])
+        if s518["opening_median_cpl"] is not None and s960["opening_median_cpl"] is not None:
+            agg_518_open_cpl.append(s518["opening_median_cpl"])
+            agg_960_open_cpl.append(s960["opening_median_cpl"])
+            open_cpl_diffs.append(s960["opening_median_cpl"] - s518["opening_median_cpl"])
+        if s518["mid_mean_wpl"] is not None and s960["mid_mean_wpl"] is not None:
+            agg_518_mid.append(s518["mid_mean_wpl"])
+            agg_960_mid.append(s960["mid_mean_wpl"])
+            mid_wpl_diffs.append(s960["mid_mean_wpl"] - s518["mid_mean_wpl"])
+        if s518["mid_median_cpl"] is not None and s960["mid_median_cpl"] is not None:
+            agg_518_mid_cpl.append(s518["mid_median_cpl"])
+            agg_960_mid_cpl.append(s960["mid_median_cpl"])
+
+    open_cpl_p = exact_sign_test_p(open_cpl_diffs)
+    out = {
+        "wpl_depth": wpl_depth,
+        "models": models_sorted,
+        "total_518_games": len(games_518),
+        "aggregate": {
+            "models_paired": len(models_sorted),
+            "mean_score_delta_518_minus_960_pp": round(sum(score_diffs) / len(score_diffs), 1) if score_diffs else None,
+            "mean_opening_wpl_518": round(sum(agg_518_open) / len(agg_518_open), 4) if agg_518_open else None,
+            "mean_opening_wpl_960": round(sum(agg_960_open) / len(agg_960_open), 4) if agg_960_open else None,
+            "opening_wpl_penalty_960_minus_518": round(sum(open_wpl_diffs) / len(open_wpl_diffs), 4) if open_wpl_diffs else None,
+            "mean_opening_median_cpl_518": round(sum(agg_518_open_cpl) / len(agg_518_open_cpl), 1) if agg_518_open_cpl else None,
+            "mean_opening_median_cpl_960": round(sum(agg_960_open_cpl) / len(agg_960_open_cpl), 1) if agg_960_open_cpl else None,
+            "opening_cpl_worse_in_960_count": sum(1 for d in open_cpl_diffs if d > 0),
+            "opening_cpl_sign_test_p": round(open_cpl_p, 5) if open_cpl_p is not None else None,
+            "mean_mid_wpl_518": round(sum(agg_518_mid) / len(agg_518_mid), 4) if agg_518_mid else None,
+            "mean_mid_wpl_960": round(sum(agg_960_mid) / len(agg_960_mid), 4) if agg_960_mid else None,
+            "mean_mid_median_cpl_518": round(sum(agg_518_mid_cpl) / len(agg_518_mid_cpl), 1) if agg_518_mid_cpl else None,
+            "mean_mid_median_cpl_960": round(sum(agg_960_mid_cpl) / len(agg_960_mid_cpl), 1) if agg_960_mid_cpl else None,
+            "mid_wpl_penalty_960_minus_518": round(sum(mid_wpl_diffs) / len(mid_wpl_diffs), 4) if mid_wpl_diffs else None,
+        },
+        "by_model": per_model,
+    }
+    out_path = out_dir / "opening_gap.json"
+    out_path.write_text(json.dumps(out, indent=2) + "\n")
+    print(f"Wrote {out_path} ({len(games_518)} #518 games across {len(models_sorted)} models)")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--factorial-dir", default="results/factorial")
+    ap.add_argument("--games-v3-dir", default="results/games_v3")
+    ap.add_argument("--out-dir", default="results")
+    ap.add_argument("--opening-gap", action="store_true")
     ap.add_argument("--wpl-depth", type=int, default=14)
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--skip-wpl", action="store_true")
     args = ap.parse_args()
-    analyze_factorial(Path(args.factorial_dir), args.wpl_depth, args.workers, args.skip_wpl)
+    if args.opening_gap:
+        analyze_opening_gap(Path(args.games_v3_dir), Path(args.out_dir), args.wpl_depth, args.workers, args.skip_wpl)
+    else:
+        analyze_factorial(Path(args.factorial_dir), args.wpl_depth, args.workers, args.skip_wpl)
 
 
 if __name__ == "__main__":

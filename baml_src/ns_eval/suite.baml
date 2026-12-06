@@ -643,6 +643,75 @@ function run_swiss_v3(
     )
 }
 
+// Targeted fixed-node anchor bracketing & #518 Standard Chess control runner
+// for Protocol v3 (writes resumable schema_version=3 logs into results/games_v3/).
+// Pass `positions_csv = "518"` for paired standard-chess control blocks, or
+// Chess960 starts (e.g. "388,600") to bracket top/mid models tightly.
+function run_anchor_bracket_v3(
+    models_csv: string,
+    anchor_elos_csv: string = "900,1200",
+    positions_csv: string = "388,600",
+    anchor_nodes: int? = DEFAULT_ANCHOR_NODES,
+    use_stockfish: bool = false,
+    concurrency: int = 5,
+    force: bool = false,
+) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
+    let positions = parse_positions_csv(positions_csv);
+    let model_names = models_csv
+        .split(",")
+        .map((s) -> { s.trim() })
+        .filter((s) -> { s.length() > 0 });
+    let anchor_elos: int[] = [];
+    for (let raw in anchor_elos_csv.split(",")) {
+        let tok = raw.trim();
+        if (tok.length() > 0) {
+            anchor_elos.push(baml.Int.parse(tok));
+        }
+    }
+    if (model_names.length() == 0 || anchor_elos.length() == 0) {
+        throw baml.errors.InvalidArgument {
+            message: "run_anchor_bracket_v3 requires non-empty models_csv and anchor_elos_csv",
+        };
+    }
+    let mt = if (anchor_nodes != null) { 0 } else { 100 };
+    let tasks: _MatchTask[] = [];
+    for (let pos in positions) {
+        for (let uci_elo in anchor_elos) {
+            let eng: root.game.Player = if (use_stockfish) {
+                root.game.EnginePlayer.stockfish_elo(
+                    uci_elo,
+                    movetime_ms = mt,
+                    nodes = anchor_nodes,
+                )
+            } else {
+                root.game.EnginePlayer.fairy(uci_elo, movetime_ms = mt, nodes = anchor_nodes)
+            };
+            for (let m in model_names) {
+                let llm: root.game.Player =
+                    root.game.LlmPlayer.v3(m, root.agents.gateway_client(m));
+                tasks.push(_MatchTask {
+                    position_id: pos,
+                    white: llm,
+                    black: eng,
+                });
+                tasks.push(_MatchTask {
+                    position_id: pos,
+                    white: eng,
+                    black: llm,
+                });
+            }
+        }
+    }
+    let logs = execute_tasks(
+        tasks,
+        concurrency,
+        force,
+        games_dir = GAMES_V3_DIR,
+        schema_version = root.game.PROTOCOL_V3_SCHEMA_VERSION,
+    );
+    `anchor bracket (v3) finished: ${logs.length()}/${tasks.length()} games completed in ${GAMES_V3_DIR}/`
+}
+
 // Pre-registered within-model factorial runner: evaluates the EXACT same models,
 // Chess960 positions, colors, and fixed-node anchors across protocols
 // (`v2_3tool`, `v3_direct`, `v3_direct_cot`), writing each protocol to its own
