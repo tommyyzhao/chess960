@@ -7,24 +7,25 @@
     "cc/claude-sonnet-5-5(low)",
     "cerebras/gpt-oss-120b",
     "ocg/gpt-6-luna(high)",
-    "ocg/gpt-6-luna(low)"
+    "ocg/gpt-6-luna(low)",
+    "ocg/gpt-6-luna(medium)"
   ],
-  "total_518_games": 28,
+  "total_518_games": 32,
   "aggregate": {
-    "models_paired": 7,
-    "mean_score_delta_518_minus_960_pp": -5.9,
-    "mean_opening_wpl_518": 0.0866,
-    "mean_opening_wpl_960": 0.1027,
-    "opening_wpl_penalty_960_minus_518": 0.0161,
-    "mean_opening_median_cpl_518": 23.5,
-    "mean_opening_median_cpl_960": 75.8,
-    "opening_cpl_worse_in_960_count": 7,
-    "opening_cpl_sign_test_p": 0.01562,
-    "mean_mid_wpl_518": 0.052,
-    "mean_mid_wpl_960": 0.0671,
-    "mean_mid_median_cpl_518": 57.4,
-    "mean_mid_median_cpl_960": 57.4,
-    "mid_wpl_penalty_960_minus_518": 0.0151
+    "models_paired": 8,
+    "mean_score_delta_518_minus_960_pp": -3.9,
+    "mean_opening_wpl_518": 0.0848,
+    "mean_opening_wpl_960": 0.1063,
+    "opening_wpl_penalty_960_minus_518": 0.0216,
+    "mean_opening_median_cpl_518": 21.8,
+    "mean_opening_median_cpl_960": 81.5,
+    "opening_cpl_worse_in_960_count": 8,
+    "opening_cpl_sign_test_p": 0.00781,
+    "mean_mid_wpl_518": 0.0537,
+    "mean_mid_wpl_960": 0.0668,
+    "mean_mid_median_cpl_518": 54.1,
+    "mean_mid_median_cpl_960": 61.4,
+    "mid_wpl_penalty_960_minus_518": 0.0131
   },
   "by_model": {
     "cc/claude-haiku-5-5(high)": {
@@ -149,14 +150,14 @@
         "mid_median_cpl": 72.0
       },
       "chess960": {
-        "games": 10,
-        "score_pct": 70.0,
-        "opening_plies": 80,
-        "opening_mean_wpl": 0.116,
-        "opening_median_cpl": 91.0,
-        "mid_plies": 239,
-        "mid_mean_wpl": 0.0892,
-        "mid_median_cpl": 40.0
+        "games": 16,
+        "score_pct": 46.9,
+        "opening_plies": 125,
+        "opening_mean_wpl": 0.1169,
+        "opening_median_cpl": 94.0,
+        "mid_plies": 444,
+        "mid_mean_wpl": 0.075,
+        "mid_median_cpl": 53.5
       }
     },
     "ocg/gpt-6-luna(low)": {
@@ -179,6 +180,28 @@
         "mid_plies": 424,
         "mid_mean_wpl": 0.0599,
         "mid_median_cpl": 73.0
+      }
+    },
+    "ocg/gpt-6-luna(medium)": {
+      "standard_518": {
+        "games": 4,
+        "score_pct": 37.5,
+        "opening_plies": 32,
+        "opening_mean_wpl": 0.0718,
+        "opening_median_cpl": 9.5,
+        "mid_plies": 215,
+        "mid_mean_wpl": 0.0651,
+        "mid_median_cpl": 31.0
+      },
+      "chess960": {
+        "games": 12,
+        "score_pct": 50.0,
+        "opening_plies": 96,
+        "opening_mean_wpl": 0.1307,
+        "opening_median_cpl": 118.5,
+        "mid_plies": 397,
+        "mid_mean_wpl": 0.0785,
+        "mid_median_cpl": 76.0
       }
     }
   }

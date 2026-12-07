@@ -103,12 +103,24 @@ function gateway_client(model: string, temperature: float? = GATEWAY_TEMPERATURE
         };
     }
     let eff_temp = effective_temperature(model, requested = temperature);
+    let timeout_secs = if let raw: string = safe_env("CHESS960_GATEWAY_TIMEOUT_SECS") {
+        let parsed = baml.json.decode<int>(raw) catch_all (_) {
+            _ => GATEWAY_TIMEOUT_SECS,
+        };
+        if (parsed >= 30) {
+            parsed
+        } else {
+            GATEWAY_TIMEOUT_SECS
+        }
+    } else {
+        GATEWAY_TIMEOUT_SECS
+    };
     let inner = openai.GenericClient.new(
         model = api_model_slug(model),
         base_url = base_url,
         api_key = api_key,
         request_body = { "stream": false },
-        timeout = baml.time.Duration.from_seconds(GATEWAY_TIMEOUT_SECS),
+        timeout = baml.time.Duration.from_seconds(timeout_secs),
         temperature = eff_temp,
         max_tokens = GATEWAY_MAX_TOKENS,
     );

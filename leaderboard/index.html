@@ -1114,7 +1114,7 @@
         <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
         <h2 id="thinking-headline">Elevated reasoning effort trends higher in Chess960 Elo</h2>
         <p>
-          Four model families (Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. Haiku 5.5, GPT-6 Luna, and GPT-OSS 120B rise sharply with effort — and on GPT-OSS 120B (high), non-forfeit chess strength jumps to 795 Elo even as 32k-token overthinking forfeits pull overall Elo down to 370 — while Sonnet 5.5 stays statistically flat within overlapping CIs.
+          Four model families (Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. Haiku 5.5, GPT-6 Luna, and GPT-OSS 120B rise sharply with effort — and on GPT-OSS 120B (high), non-forfeit chess strength jumps to 801 Elo even as 32k-token overthinking forfeits pull overall Elo down to 355 — while Sonnet 5.5 stays statistically flat within overlapping CIs.
         </p>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
@@ -1284,7 +1284,7 @@
         return { title: rawName, effort: "", full: rawName };
       }
 
-      const stripped = rawName.replace(/^[a-z0-9_-]+\//i, "");
+      const stripped = rawName.replace(/^(?:[a-z0-9_-]+\/)+/i, "");
       let effort = "standard";
       let core = stripped;
 
@@ -2148,8 +2148,11 @@
         if (info.familyKey === "gpt-6-luna" && info.effort === "high") {
           return { x: cx + 10, y: cy + 4, anchor: "start" };
         }
+        if (info.familyKey === "gpt-6-luna" && info.effort === "medium") {
+          return { x: cx + 10, y: cy - 6, anchor: "start" };
+        }
         if (info.familyKey === "gpt-6-luna") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
+          return { x: cx - 10, y: cy + 4, anchor: "end" };
         }
         if (info.familyKey === "amazon-ergo" && info.effort === "thinking") {
           return { x: cx + 10, y: cy - 10, anchor: "start" };
