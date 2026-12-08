@@ -934,6 +934,46 @@ class _ParsedDirectMove {
 
 type _DirectCall = _ParsedDirectMove | _ModelOutputError;
 
+function _run_direct_spec<T>(
+    spec: ai.FunctionSpec<T>,
+    llm_client: ai.Client,
+    cap: _EventCapture,
+) -> (T, _TurnUsage)
+    throws baml.errors.InvalidArgument
+        | baml.errors.Timeout
+        | baml.errors.UnknownError
+        | reflect.errors.CompilationError
+        | ai.errors.Failure
+{
+    if (root.agents.stream_enabled()) {
+        if let sc: ai.stream.StreamingClient = llm_client {
+            let val = ai.stream
+                .from_spec(spec, client = sc, on_event = (ev: ai.events.Event) -> {
+                    cap.on_event(ev);
+                    null
+                })
+                .final() catch (se) {
+                    let s_err: trace.SpanError => {
+                        throw baml.errors.InvalidArgument {
+                            message: `stream span error: ${s_err}`,
+                        };
+                    },
+                };
+            return (val, cap.to_usage());
+        }
+    }
+    let agent = ai.Agent.new(
+        client = llm_client,
+        schema_attempts = 1,
+        on_event = (ev: ai.events.Event) -> {
+            cap.on_event(ev);
+            null
+        },
+    );
+    let res = agent.run(spec);
+    (res.value, sum_usage(res.usage))
+}
+
 function invoke_direct_move(
     board_prompt: string,
     llm_client: ai.Client,
@@ -954,22 +994,20 @@ function invoke_direct_move(
     while (true) {
         let started = baml.time.Instant.now();
         let cap = _EventCapture.empty();
-        let agent = ai.Agent.new(
-            client = llm_client,
-            schema_attempts = 1,
-            on_event = (ev: ai.events.Event) -> {
-                cap.on_event(ev);
-                null
-            },
-        );
         if (with_plan) {
-            let res = if (prev_attempt != null && retry_feedback != null) {
-                agent.run(
+            let (let val, let used) = if (prev_attempt != null && retry_feedback != null) {
+                _run_direct_spec(
                     root.agents
                         .ChooseMoveWithPlanRetry@spec(board_prompt, prev_attempt, retry_feedback),
+                    llm_client,
+                    cap,
                 )
             } else {
-                agent.run(root.agents.ChooseMoveWithPlan@spec(board_prompt))
+                _run_direct_spec(
+                    root.agents.ChooseMoveWithPlan@spec(board_prompt),
+                    llm_client,
+                    cap,
+                )
             } catch (e) {
                 let pf: ai.errors.ParseFailed => {
                     return _ModelOutputError {
@@ -1045,21 +1083,23 @@ function invoke_direct_move(
                 },
             };
             return _ParsedDirectMove {
-                uci: res.value.uci,
-                plan: res.value.plan,
-                usage: sum_usage(res.usage),
+                uci: val.uci,
+                plan: val.plan,
+                usage: used,
                 latency_ms: elapsed_ms(started),
                 raw_output: cap.raw_output,
                 resolved_model: cap.resolved_model,
             };
         }
 
-        let res = if (prev_attempt != null && retry_feedback != null) {
-            agent.run(
+        let (let val, let used) = if (prev_attempt != null && retry_feedback != null) {
+            _run_direct_spec(
                 root.agents.ChooseMoveRetry@spec(board_prompt, prev_attempt, retry_feedback),
+                llm_client,
+                cap,
             )
         } else {
-            agent.run(root.agents.ChooseMove@spec(board_prompt))
+            _run_direct_spec(root.agents.ChooseMove@spec(board_prompt), llm_client, cap)
         } catch (e) {
             let pf: ai.errors.ParseFailed => {
                 return _ModelOutputError {
@@ -1135,9 +1175,9 @@ function invoke_direct_move(
             },
         };
         return _ParsedDirectMove {
-            uci: res.value.uci,
+            uci: val.uci,
             plan: null,
-            usage: sum_usage(res.usage),
+            usage: used,
             latency_ms: elapsed_ms(started),
             raw_output: cap.raw_output,
             resolved_model: cap.resolved_model,

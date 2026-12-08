@@ -6,27 +6,34 @@ A reproducible **Chess960 (Fischer Random)** LLM benchmark built in [BAML v1](ht
 
 ## Key Findings
 
-### 1. Protocol v3 Leaderboard (216 games, fixed-node 10k anchors)
-All ratings are fitted via **joint Davidson-Bradley-Terry MLE** (modeling draws and White color advantage) over Chess960 games only (`184` Chess960 games; `32` Standard Chess `#518` control games excluded), pinned to `Stockfish-Elo1320-10000n = 1320` as an internal relative scale, with **full-Hessian + anchor-calibration-SE 95% CIs** from 560 fixed-node calibration games across 20 non-`#518` Chess960 starts.
+### 1. Protocol v3 Leaderboard (243 games, fixed-node 10k anchors)
+All ratings are fitted via **joint Davidson-Bradley-Terry MLE** (modeling draws and White color advantage) over Chess960 games only (`211` Chess960 games; `32` Standard Chess `#518` control games excluded), pinned to `Stockfish-Elo1320-10000n = 1320` as an internal relative scale, with **full-Hessian + anchor-calibration-SE 95% CIs** from 560 fixed-node calibration games across 20 non-`#518` Chess960 starts.
 
 | Rank | Model | Games (960 / #518) | W–D–L | Comp. | Relative Chess960 Elo | 95% CI | Excl. Forfeits | Est. $/Game | Turns/Ply |
 |---:|---|---:|---|---:|---:|---|---:|---:|---:|
-| 1 | **Claude Opus 5.5 (low)** | 14 (10 / 4) | 8–1–5 | 100% | **1,166** | `[885, 1447]` | 1,168 | $1.86 | 1.00 |
-| 2 | **Claude Sonnet 5.5 (low)** | 34 (30 / 4) | 18–4–12 | 100% | **963** | `[758, 1167]` | 966 | $0.48 | 1.01 |
-| 3 | **Claude Sonnet 5.5 (high)** | 10 (10 / 0) | 3–1–6 | 100% | **912** | `[612, 1212]` | 911 | $1.14 | 1.02 |
-| 4 | **Claude Haiku 5.5 (high)** | 34 (30 / 4) | 17–5–12 | 100% | **823** | `[621, 1024]` | 831 | $0.53 | 1.00 |
-| 5 | **Claude Haiku 5.5 (low)** | 34 (30 / 4) | 14–2–18 | 100% | **586** | `[381, 791]` | 598 | $0.22 | 1.00 |
-| 6 | **GPT-6 Luna (high)** | 44 (40 / 4) | 12–18–14 | 100% | **543** | `[351, 734]` | 575 | $0.19 | 1.00 |
-| 7 | **MiniMax M3.1 Flash (low)** | 4 (4 / 0) | 1–0–3 | 100% | **478** | `[-135, 1090]` | 473 | $0.01 | 1.02 |
-| 8 | **GPT-6 Luna (low)** | 36 (32 / 4) | 8–17–11 | 100% | **426** | `[206, 645]` | 442 | $0.06 | 1.00 |
-| 9 | **GPT-6 Luna (medium)** | 26 (22 / 4) | 3–16–7 | 100% | **421** | `[182, 660]` | 433 | $0.12 | 1.00 |
-| 10 | **GPT-OSS 120B (high)** | 12 (12 / 0) | 4–1–7 | 50% | **355** | `[54, 656]` | **801** | $0.26 | 1.17 |
-| 11 | **GPT-OSS 120B (medium)** | 22 (18 / 4) | 4–6–12 | 100% | **353** | `[82, 624]` | 344 | $0.11 | 1.01 |
-| 12 | **GPT-OSS 120B (low)** | 12 (12 / 0) | 1–4–7 | 75% | **173** | `[-163, 509]` | 280 | $0.03 | 1.04 |
+| 1 | **Claude Opus 5.5 (low)** | 14 (10 / 4) | 8–1–5 | 100% | **1,165** | `[887, 1443]` | 1,167 | $1.86 | 1.00 |
+| 2 | **GLM 5.3 Flash (high)** | 5 (5 / 0) | 4–0–1 | 100% | **1,006** | `[483, 1530]` | 1,014 | $0.17 | 1.12 |
+| 3 | **Claude Sonnet 5.5 (low)** | 34 (30 / 4) | 18–4–12 | 100% | **962** | `[758, 1166]` | 966 | $0.48 | 1.01 |
+| 4 | **Claude Sonnet 5.5 (high)** | 10 (10 / 0) | 3–1–6 | 100% | **915** | `[619, 1212]` | 913 | $1.14 | 1.02 |
+| 5 | **Claude Haiku 5.5 (high)** | 34 (30 / 4) | 17–5–12 | 100% | **822** | `[622, 1023]` | 831 | $0.53 | 1.00 |
+| 6 | **GLM 5.3 (low)** | 6 (6 / 0) | 3–1–2 | 100% | **627** | `[210, 1044]` | 629 | $0.25 | 1.03 |
+| 7 | **Claude Haiku 5.5 (low)** | 34 (30 / 4) | 14–2–18 | 100% | **588** | `[384, 792]` | 599 | $0.22 | 1.00 |
+| 8 | **GPT-6 Luna (high)** | 44 (40 / 4) | 12–18–14 | 100% | **544** | `[353, 735]` | 576 | $0.19 | 1.00 |
+| 9 | **GLM 5.3 (high)** | 6 (6 / 0) | 3–0–3 | 50% | **510** | `[97, 923]` | — (3–0) | $0.60 | 1.34 |
+| 10 | **MiniMax M3.1 Flash (low)** | 4 (4 / 0) | 1–0–3 | 100% | **481** | `[-128, 1091]` | 475 | $0.01 | 1.02 |
+| 11 | **GPT-6 Luna (low)** | 36 (32 / 4) | 8–17–11 | 100% | **428** | `[210, 646]` | 444 | $0.06 | 1.00 |
+| 12 | **GPT-6 Luna (medium)** | 26 (22 / 4) | 3–16–7 | 100% | **423** | `[186, 661]` | 435 | $0.12 | 1.00 |
+| 13 | **GPT-OSS 120B (high)** | 12 (12 / 0) | 4–1–7 | 50% | **360** | `[62, 658]` | **798** | $0.26 | 1.17 |
+| 14 | **GPT-OSS 120B (medium)** | 22 (18 / 4) | 4–6–12 | 100% | **359** | `[90, 627]` | 347 | $0.11 | 1.01 |
+| 15 | **GPT-OSS 120B (low)** | 12 (12 / 0) | 1–4–7 | 75% | **181** | `[-151, 513]` | 284 | $0.03 | 1.04 |
+| 16 | **GLM 5.3 Flash (low)** | 6 (6 / 0) | 1–1–4 | 83% | **152** | `[-308, 612]` | 307 | $0.05 | 1.06 |
+
+*Unrated:* `DeepSeek v4.1 Flash (low)` (`0–2`, `0%` completion — 32k overthinking forfeits in 2 & 11 plies), `DeepSeek v4.1 Flash (high)` (`0–2`, `0%` completion — 32k overthinking forfeits in 5 & 6 plies), and `MiniMax M3.1 Flash (high)` (`1–0`, `n=1`).
 
 - **Frontier ceiling (`Claude Opus 5.5 (low)`):** First model on the board to clear calibrated `FSF-Elo1200-10000n` (`1,030`) — checkmating `FSF-Elo1500-10000n` as Black in 48 plies, drawing as White, sweeping `FSF-Elo1200-10000n` `2–0` on `#194`, and finishing with `100%` completion (`0.14` mistakes/game).
-- **Non-linear effort scaling on `GPT-6 Luna`:** Across a full 3-tier `low` / `medium` / `high` sweep (`106` games total, `100%` completion), `low` (`426`, `$0.06/g`) and `medium` (`421`, `$0.12/g`, `61.5%` draw rate) tie statistically while `high` (`543 [351, 734]`, `$0.19/g`) unlocks the full `+117` Elo lift and beats `medium` `4.0–2.0` H2H.
-- **Overthinking collapse on `GPT-OSS 120B (high)`:** Pure chess strength (`Elo excl. forfeits`) jumps monotonically across `low` (`280`) → `medium` (`344`) → `high` (`801`, surpassing `Haiku 5.5 (low)` and `GPT-6 Luna (high)`). However, at `high` effort the model hits the `32,768` token cap inside internal reasoning without emitting JSON in 50% of games, pulling its overall Elo down to `355`.
+- **Cost–Elo Pareto breakthrough (`GLM 5.3 Flash (high)`):** Leaps **`+854` Elo** over `GLM 5.3 Flash (low)` (`152 → 1,006 [483, 1530]`, `100%` completion) — checkmating `FSF-Elo900-10000n` in 119 plies at just **`$0.17/game`** (nearly 3× cheaper than `Claude Sonnet 5.5 (low)`).
+- **Overthinking collapse across three model families (`GPT-OSS 120B (high)`, `GLM 5.3 (high)`, and `DeepSeek v4.1 Flash`):** All three exhaust the `32,768`-token output budget inside internal reasoning before emitting a move JSON — `GPT-OSS 120B (high)` drops from `798` excl.-forfeits Elo to `360` (`50%` comp.), `GLM 5.3 (high)` goes `3–0` by checkmate (including a 29-ply mate vs. `FSF-800`) yet forfeits all 3 harder games (`50%` comp., `510` Elo vs. `627` on `low`), and `DeepSeek v4.1 Flash` forfeits `4/4` across both `low` and `high` (`109k–248k` reasoning tokens/game).
+- **Non-linear effort scaling on `GPT-6 Luna`:** Across a full 3-tier `low` / `medium` / `high` sweep (`106` games total, `100%` completion), `low` (`428`, `$0.06/g`) and `medium` (`423`, `$0.12/g`, `61.5%` draw rate) tie statistically while `high` (`544 [353, 735]`, `$0.19/g`) unlocks the full `+116` Elo lift and beats `medium` `4.0–2.0` H2H.
 
 ### 2. `#518` Standard Chess vs. Chess960 Opening-Book Gap (32 paired control games, Stockfish depth-14)
 Eight core models played paired games from Standard Chess (`#518`) and shuffled Chess960 starts against identical fixed-node Fairy-Stockfish anchors under Protocol v3. Splitting Stockfish 19 depth-14 move error into **Opening (plies 1–16)** vs. **Middlegame/Endgame (plies 17+)** isolates opening-book memorization directly:
@@ -66,8 +73,8 @@ Four models (`Claude Sonnet 5.5 (low)`, `Claude Haiku 5.5 (low)`, `GPT-6 Luna (l
   - `ns_leaderboard` — dataset verification (`verify_dataset`) and static export (`export_leaderboard`)
 - `bridge/` — persistent `python-chess` + Stockfish / Fairy-Stockfish stdio bridge (`Threads=1, Hash=64`, [protocol](bridge/protocol.md))
 - `scripts/analyze_study.py` — Stockfish 19 depth-14 WPL/CPL audit, `#518` vs. Chess960 opening-gap analysis (`--opening-gap`), and paired bootstrap / exact sign tests
-- `results/` — immutable game logs and derived exports (422 verified games, 32,596 legal Chess960 plies):
-  - `results/games_v3/` — 216 Protocol v3 games (`184` Chess960 + `32` `#518` control; `results/games_v3.jsonl`) + `results/opening_gap.json`
+- `results/` — immutable game logs and derived exports (449 verified games, 34,194 legal Chess960 plies):
+  - `results/games_v3/` — 243 Protocol v3 games (`211` Chess960 + `32` `#518` control; `results/games_v3.jsonl`) + `results/opening_gap.json`
   - `results/factorial/` — 72 paired within-model factorial games + `summary.json` + depth-14 `wpl_audit.json`
   - `results/calibration/` — 560 fixed-node `10,000n` anchor calibration games (`anchors_10000n.json`) + legacy `100ms` calibration (`anchors.json`)
   - `results/games/` — 134 legacy Protocol v2 archive games (`results/games.jsonl`)

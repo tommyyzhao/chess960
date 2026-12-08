@@ -195,6 +195,9 @@ function model_price_per_million(base_model: string) -> (float, float)? throws n
     if (m.includes("minimax") && m.includes("flash")) {
         return (0.15, 0.60);
     }
+    if (m.includes("minimax-m4") || m.includes("minimax_m4")) {
+        return (0.80, 3.10);
+    }
     if (m.includes("muse-ember")) {
         return (0.20, 0.80);
     }

@@ -88,8 +88,16 @@ function safe_env(name: string) -> string? throws never {
     }
 }
 
+function stream_enabled() -> bool throws never {
+    if let v: string = safe_env("CHESS960_STREAM") {
+        let s = v.trim().to_lower_case();
+        return s == "1" || s == "true" || s == "yes";
+    }
+    false
+}
+
 // Single source of truth for OpenAI-compatible LLM clients.
-// Overrides: CHESS960_GATEWAY_URL, CHESS960_GATEWAY_KEY.
+// Overrides: CHESS960_GATEWAY_URL, CHESS960_GATEWAY_KEY, CHESS960_STREAM.
 // Model argument is the endpoint's model slug, optionally including a thinking/
 // reasoning-level suffix so each effort level is rated independently.
 function gateway_client(model: string, temperature: float? = GATEWAY_TEMPERATURE) -> ai.Client
@@ -115,11 +123,16 @@ function gateway_client(model: string, temperature: float? = GATEWAY_TEMPERATURE
     } else {
         GATEWAY_TIMEOUT_SECS
     };
+    let req_body: json? = if (stream_enabled()) {
+        null
+    } else {
+        { "stream": false }
+    };
     let inner = openai.GenericClient.new(
         model = api_model_slug(model),
         base_url = base_url,
         api_key = api_key,
-        request_body = { "stream": false },
+        request_body = req_body,
         timeout = baml.time.Duration.from_seconds(timeout_secs),
         temperature = eff_temp,
         max_tokens = GATEWAY_MAX_TOKENS,

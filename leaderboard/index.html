@@ -1114,7 +1114,7 @@
         <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
         <h2 id="thinking-headline">Elevated reasoning effort trends higher in Chess960 Elo</h2>
         <p>
-          Four model families (Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. Haiku 5.5, GPT-6 Luna, and GPT-OSS 120B rise sharply with effort — and on GPT-OSS 120B (high), non-forfeit chess strength jumps to 801 Elo even as 32k-token overthinking forfeits pull overall Elo down to 355 — while Sonnet 5.5 stays statistically flat within overlapping CIs.
+          Six model families (GLM 5.3 Flash, GLM 5.3, Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. GLM 5.3 Flash (high) leaps +854 Elo to #2 overall at $0.17/game, while GLM 5.3 (high) and GPT-OSS 120B (high) both suffer 50% overthinking forfeits when reasoning exhausts the 32,768-token cap.
         </p>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
@@ -1305,9 +1305,11 @@
         "claude-haiku-5-5": "Claude Haiku 5.5",
         "gpt-6-luna": "GPT-6 Luna",
         "gpt-oss-120b": "GPT-OSS 120B",
+        "minimax-m4": "MiniMax M4",
         "minimax-m3.1-flash": "MiniMax M3.1 Flash",
         "gemini-3.6-flash": "Gemini 3.6 Flash",
         "amazon-ergo": "Amazon Ergo",
+        "zai-glm-5-3": "GLM 5.3",
         "zai-glm-5-3-flash": "GLM 5.3 Flash",
         "mistral-large-4": "Mistral Large 4",
         "deepseek-v4-1-flash-1017": "DeepSeek v4.1 Flash",
@@ -1786,10 +1788,10 @@
       if (unrated.length) {
         for (const u of unrated) {
           const info = formatModel(u.name, "llm");
-          const reason = u.games <= 2
-            ? `n=${u.games} sample (${u.wins}–${u.draws}–${u.losses})`
-            : u.completion_rate < 90
-              ? `${u.wins}–${u.draws}–${u.losses} shutout · ${fmtPct(100 - u.completion_rate, 0)} forfeit rate`
+          const reason = u.completion_rate < 90
+            ? `${u.wins}–${u.draws}–${u.losses} shutout · ${fmtPct(100 - u.completion_rate, 0)} forfeit rate`
+            : u.games <= 2
+              ? `n=${u.games} sample (${u.wins}–${u.draws}–${u.losses})`
               : `${u.wins}–${u.draws}–${u.losses} shutout`;
           unratedHost.appendChild(el("div", { class: "unrated-row" }, [
             el("span", {}, ["Unrated · ", el("strong", {}, info.full)]),
@@ -1814,7 +1816,7 @@
         if (!families.has(info.familyKey)) families.set(info.familyKey, []);
         families.get(info.familyKey).push({ m, info });
       }
-      const effortOrder = { low: 1, standard: 2, medium: 2, thinking: 3, high: 3, max: 4 };
+      const effortOrder = { minimal: 0, low: 1, standard: 2, medium: 2, thinking: 3, high: 3, max: 4 };
       const pairs = [];
       for (const list of families.values()) {
         if (list.length >= 2) {
@@ -2161,10 +2163,16 @@
           return { x: cx + 10, y: cy + 4, anchor: "start" };
         }
         if (info.familyKey === "zai-glm-5-3-flash" && info.effort === "high") {
-          return { x: cx + 10, y: cy - 12, anchor: "start" };
+          return { x: cx - 10, y: cy - 8, anchor: "end" };
         }
         if (info.familyKey === "zai-glm-5-3-flash") {
-          return { x: cx + 10, y: cy - 6, anchor: "start" };
+          return { x: cx + 10, y: cy + 12, anchor: "start" };
+        }
+        if (info.familyKey === "zai-glm-5-3" && info.effort === "high") {
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
+        }
+        if (info.familyKey === "zai-glm-5-3") {
+          return { x: cx + 10, y: cy - 8, anchor: "start" };
         }
         if (info.familyKey === "deepseek-v4-1-flash-1017") {
           return { x: cx + 10, y: cy + 4, anchor: "start" };
