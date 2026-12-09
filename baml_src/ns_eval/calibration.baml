@@ -54,6 +54,10 @@ function calibration_players(nodes: int? = null) -> root.game.Player[] {
             root.game.EnginePlayer.maia(1100, nodes = 1),
             root.game.EnginePlayer.maia(1500, nodes = 1),
             root.game.EnginePlayer.maia(1900, nodes = 1),
+            root.game.EnginePlayer.patricia(1, movetime_ms = 50),
+            root.game.EnginePlayer.patricia(6, movetime_ms = 50),
+            root.game.EnginePlayer.martuni(movetime_ms = 50),
+            root.game.EnginePlayer.patricia(11, movetime_ms = 50),
         ];
     }
     [
@@ -162,6 +166,17 @@ function run_calibration(
             (9, 13), // SF-1320 vs Maia-1900
             (11, 12), // Maia-1100 vs Maia-1500
             (12, 13), // Maia-1500 vs Maia-1900
+            (5, 14), // FSF-900 vs Patricia-L1
+            (7, 14), // FSF-1200 vs Patricia-L1
+            (7, 15), // FSF-1200 vs Patricia-L6
+            (8, 15), // FSF-1500 vs Patricia-L6
+            (14, 15), // Patricia-L1 vs Patricia-L6
+            (8, 16), // FSF-1500 vs Martuni-50ms
+            (9, 16), // SF-1320 vs Martuni-50ms
+            (10, 16), // SF-1600 vs Martuni-50ms
+            (9, 17), // SF-1320 vs Patricia-L11
+            (10, 17), // SF-1600 vs Patricia-L11
+            (16, 17), // Martuni-50ms vs Patricia-L11
         ]
     } else {
         [

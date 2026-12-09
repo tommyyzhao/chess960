@@ -11,7 +11,7 @@ type Winner = "white" | "black" | "draw";
 
 type PlayerKind = "random" | "engine" | "llm";
 
-type EngineKind = "stockfish" | "fairy-stockfish" | "maia";
+type EngineKind = "stockfish" | "fairy-stockfish" | "maia" | "patricia" | "martuni";
 
 type CastlingDiagnostic = "standard_uci_castling" | "san_castling" | "illegal_castling";
 

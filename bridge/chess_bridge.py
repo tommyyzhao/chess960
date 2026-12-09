@@ -32,6 +32,12 @@ ENGINE_PATHS = {
     "stockfish": os.environ.get("STOCKFISH_PATH", "stockfish"),
     "fairy-stockfish": os.environ.get("FAIRY_STOCKFISH_PATH", "fairy-stockfish"),
     "maia": os.environ.get("LC0_PATH", "lc0"),
+    "patricia": os.path.expanduser(
+        os.environ.get("PATRICIA_PATH", "~/.chess960-engines/patricia-bin")
+    ),
+    "martuni": os.path.expanduser(
+        os.environ.get("MARTUNI_PATH", "~/.chess960-engines/martuni-bin")
+    ),
 }
 
 MAIA_WEIGHTS_DIR = os.path.expanduser(
@@ -188,6 +194,23 @@ class EnginePool:
             result = eng.play(board, chess.engine.Limit(nodes=eff_nodes))
             if result.move is None:
                 raise RuntimeError("maia returned no move")
+            return result.move
+        if engine_kind == "patricia":
+            sk = max(1, min(21, level if level > 0 else 1))
+            cfg_key = (None, sk)
+            if self._last_config.get(engine_kind) != cfg_key:
+                eng.configure({"Skill_Level": sk})
+                self._last_config[engine_kind] = cfg_key
+            eff_ms = movetime_ms if movetime_ms > 0 else 50
+            result = eng.play(board, chess.engine.Limit(time=eff_ms / 1000.0))
+            if result.move is None:
+                raise RuntimeError("patricia returned no move")
+            return result.move
+        if engine_kind == "martuni":
+            eff_ms = movetime_ms if movetime_ms > 0 else 50
+            result = eng.play(board, chess.engine.Limit(time=eff_ms / 1000.0))
+            if result.move is None:
+                raise RuntimeError("martuni returned no move")
             return result.move
         cfg_key = (uci_elo, level)
         if self._last_config.get(engine_kind) != cfg_key:

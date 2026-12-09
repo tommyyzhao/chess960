@@ -14,6 +14,8 @@ const PROMPT_BLOAT_WARN_TOKENS_V3 = 1800;
 // Backoff schedule (seconds) for transient upstream 503/429/timeout bursts.
 const TRANSIENT_BACKOFF_SECS: int[] = [5, 18, 35, 60];
 
+type ThinkingKind = "raw_cot" | "summary" | "redacted" | "none";
+
 class DialogStep {
     turn: int,
     action: "get_current_board" | "get_legal_moves" | "make_move" | "parse_error",
@@ -29,6 +31,8 @@ class DialogStep {
     finish_reason: string?,
     cached_input_tokens: int?,
     resolved_model: string?,
+    thinking: string?,
+    thinking_kind: ThinkingKind?,
 }
 
 class MoveChosen {
@@ -189,19 +193,43 @@ class EnginePlayer {
         }
     }
 
+    function patricia(skill_level: int, movetime_ms: int = 50) -> Self {
+        EnginePlayer {
+            engine: "patricia",
+            level: skill_level,
+            movetime_ms: movetime_ms,
+            uci_elo: null,
+            nodes: null,
+        }
+    }
+
+    function martuni(movetime_ms: int = 50) -> Self {
+        EnginePlayer {
+            engine: "martuni",
+            level: 0,
+            movetime_ms: movetime_ms,
+            uci_elo: null,
+            nodes: null,
+        }
+    }
+
     implements Player {
         function name(self) -> string {
             let prefix = match (self.engine) {
                 "stockfish" => "Stockfish",
                 "fairy-stockfish" => "FSF",
                 "maia" => "Maia",
+                "patricia" => "Patricia",
+                "martuni" => "Martuni",
             };
             let budget = if let n: int = self.nodes {
                 `${n}n`
             } else {
                 `${self.movetime_ms}ms`
             };
-            if let target: int = self.uci_elo {
+            if (self.engine == "martuni") {
+                `${prefix}-${budget}`
+            } else if let target: int = self.uci_elo {
                 `${prefix}-Elo${target}-${budget}`
             } else {
                 `${prefix}-L${self.level}-${budget}`
@@ -315,9 +343,22 @@ class LlmPlayer {
 
         function choose_move(self, bridge: ChessBridge, ctx: MoveContext) -> MoveOutcome {
             match (self.protocol) {
-                "v2_3tool" => llm_choose_move(bridge, ctx, self.client),
-                "v3_direct" => llm_choose_move_v3(bridge, ctx, self.client, with_plan = false),
-                "v3_direct_cot" => llm_choose_move_v3(bridge, ctx, self.client, with_plan = true),
+                "v2_3tool" =>
+                    llm_choose_move(bridge, ctx, self.client, model_name = self.model_name),
+                "v3_direct" => llm_choose_move_v3(
+                    bridge,
+                    ctx,
+                    self.client,
+                    with_plan = false,
+                    model_name = self.model_name,
+                ),
+                "v3_direct_cot" => llm_choose_move_v3(
+                    bridge,
+                    ctx,
+                    self.client,
+                    with_plan = true,
+                    model_name = self.model_name,
+                ),
             }
         }
     }
@@ -436,6 +477,113 @@ class _TurnUsage {
     cached_input_tokens: int?,
 }
 
+function _json_nonempty_str(v: json?) -> string? throws never {
+    if let s: string = v {
+        if (s.trim().length() > 0) {
+            return s;
+        }
+    }
+    null
+}
+
+function extract_reasoning_from_http_body(body: string?) -> string? throws never {
+    let raw = body ?? "";
+    if (raw.length() == 0) {
+        return null;
+    }
+    let parsed = baml.json.parse(raw) catch_all (_) {
+        _ => null,
+    };
+    if let root_obj: map<string, json> = parsed {
+        // 1. OpenAI Chat Completions: choices[0].message.{reasoning_content, reasoning, thinking}
+        if let choices: json[] = root_obj.get("choices") {
+            if let first: map<string, json> = choices.at(0) {
+                if let msg: map<string, json> = first.get("message") {
+                    if let rc: string = _json_nonempty_str(msg.get("reasoning_content")) {
+                        return rc;
+                    }
+                    if let r: string = _json_nonempty_str(msg.get("reasoning")) {
+                        return r;
+                    }
+                    if let t: string = _json_nonempty_str(msg.get("thinking")) {
+                        return t;
+                    }
+                }
+            }
+        }
+        // 2. Anthropic Messages API: content[].{type: "thinking", thinking: "..."}
+        if let blocks: json[] = root_obj.get("content") {
+            let parts: string[] = [];
+            for (let b in blocks) {
+                if let bobj: map<string, json> = b {
+                    if let bt: string = bobj.get("type") {
+                        if (bt == "thinking") {
+                            if let th: string = _json_nonempty_str(bobj.get("thinking")) {
+                                parts.push(th);
+                            }
+                        }
+                    }
+                }
+            }
+            if (parts.length() > 0) {
+                return parts.join("\n\n");
+            }
+        }
+        // 3. OpenAI Responses API: output[].{type: "reasoning", summary: [{text: "..."}]}
+        if let outputs: json[] = root_obj.get("output") {
+            let parts: string[] = [];
+            for (let o in outputs) {
+                if let oobj: map<string, json> = o {
+                    if let ot: string = oobj.get("type") {
+                        if (ot == "reasoning") {
+                            if let summ: json[] = oobj.get("summary") {
+                                for (let item in summ) {
+                                    if let sobj: map<string, json> = item {
+                                        if let txt: string = _json_nonempty_str(sobj.get("text")) {
+                                            parts.push(txt);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (parts.length() > 0) {
+                return parts.join("\n\n");
+            }
+        }
+    }
+    null
+}
+
+function classify_thinking_kind(
+    model_name: string,
+    thinking: string?,
+    reasoning_tokens: int,
+) -> ThinkingKind throws never {
+    if let t: string = thinking {
+        if (t.trim().length() > 0) {
+            let m = model_name.to_lower_case();
+            if (
+                m.includes("claude")
+                    || m.includes("gpt-6")
+                    || m.includes("/o1")
+                    || m.includes("/o3")
+                    || m.includes("/o4")
+                    || m.includes("gemini")
+            ) {
+                return "summary";
+            }
+            return "raw_cot";
+        }
+    }
+    if (reasoning_tokens > 0) {
+        return "redacted";
+    }
+    "none"
+}
+
 class _EventCapture {
     input_tokens: int,
     output_tokens: int,
@@ -443,6 +591,7 @@ class _EventCapture {
     cached_input_tokens: int?,
     raw_output: string?,
     resolved_model: string?,
+    thinking: string?,
 
     function empty() -> Self {
         _EventCapture {
@@ -452,6 +601,7 @@ class _EventCapture {
             cached_input_tokens: null,
             raw_output: null,
             resolved_model: null,
+            thinking: null,
         }
     }
 
@@ -469,19 +619,35 @@ class _EventCapture {
                         self.cached_input_tokens = (self.cached_input_tokens ?? 0) + c;
                     }
                 }
+                if (self.thinking == null) {
+                    if let resp: ai.events.HttpResponse = call.http_response {
+                        if let extracted: string = extract_reasoning_from_http_body(resp.body) {
+                            self.thinking = extracted;
+                        }
+                    }
+                }
             },
             let msg: ai.events.AssistantMessage => {
                 let parts: string[] = [];
+                let r_parts: string[] = [];
                 for (let blk in msg.content) {
                     match (blk) {
                         let t: ai.content.Text => {
                             parts.push(t.text);
+                        },
+                        let r: ai.content.Reasoning => {
+                            if (r.summary.trim().length() > 0) {
+                                r_parts.push(r.summary);
+                            }
                         },
                         _ => {},
                     }
                 }
                 if (parts.length() > 0) {
                     self.raw_output = parts.join("");
+                }
+                if (r_parts.length() > 0) {
+                    self.thinking = r_parts.join("\n");
                 }
             },
             _ => {},
@@ -560,6 +726,7 @@ class _ParsedTurn {
     latency_ms: int,
     raw_output: string?,
     resolved_model: string?,
+    thinking: string?,
 }
 
 class _ModelOutputError {
@@ -569,6 +736,7 @@ class _ModelOutputError {
     raw_output: string?,
     finish_reason: string?,
     resolved_model: string?,
+    thinking: string?,
 }
 
 type _TurnCall = _ParsedTurn | _ModelOutputError;
@@ -623,6 +791,7 @@ function invoke_dialog_turn(
                     raw_output: pf.raw_output,
                     finish_reason: "parse_failed",
                     resolved_model: cap.resolved_model,
+                    thinking: cap.thinking,
                 };
             },
             let ref: ai.errors.Refused => {
@@ -633,6 +802,7 @@ function invoke_dialog_turn(
                     raw_output: cap.raw_output,
                     finish_reason: "refused",
                     resolved_model: cap.resolved_model,
+                    thinking: cap.thinking,
                 };
             },
             let fr: ai.errors.FinishReasonError => {
@@ -643,6 +813,7 @@ function invoke_dialog_turn(
                     raw_output: fr.raw_output,
                     finish_reason: `${fr.finish_reason}`,
                     resolved_model: cap.resolved_model,
+                    thinking: cap.thinking,
                 };
             },
             let nf: ai.errors.NetworkFailure => {
@@ -694,6 +865,7 @@ function invoke_dialog_turn(
             latency_ms: elapsed_ms(started),
             raw_output: cap.raw_output,
             resolved_model: cap.resolved_model,
+            thinking: cap.thinking,
         };
     }
 }
@@ -737,6 +909,8 @@ class _DialogState {
         raw_output: string? = null,
         finish_reason: string? = null,
         resolved_model: string? = null,
+        thinking: string? = null,
+        thinking_kind: ThinkingKind? = null,
     ) -> void {
         self.input_tokens += usage.input_tokens;
         self.output_tokens += usage.output_tokens;
@@ -760,6 +934,8 @@ class _DialogState {
             finish_reason: finish_reason,
             cached_input_tokens: usage.cached_input_tokens,
             resolved_model: resolved_model,
+            thinking: thinking,
+            thinking_kind: thinking_kind,
         });
     }
 
@@ -802,6 +978,7 @@ function llm_choose_move(
     ctx: MoveContext,
     llm_client: ai.Client,
     backoff_secs: int[] = TRANSIENT_BACKOFF_SECS,
+    model_name: string = "",
 ) -> MoveOutcome {
     let legal_uci = bridge
         .legal_moves(ctx.start_fen, moves = ctx.moves_uci)
@@ -824,6 +1001,12 @@ function llm_choose_move(
                     raw_output = bad.raw_output,
                     finish_reason = bad.finish_reason,
                     resolved_model = bad.resolved_model,
+                    thinking = bad.thinking,
+                    thinking_kind = classify_thinking_kind(
+                        bad.resolved_model ?? model_name,
+                        bad.thinking,
+                        bad.usage.reasoning_tokens,
+                    ),
                 );
                 transcript = `${transcript}\nTurn ${st.turns}: Invalid response format (${bad.detail}). Reply with valid JSON for get_current_board, get_legal_moves, or make_move.`;
                 if (st.mistakes >= MAX_MISTAKES) {
@@ -831,6 +1014,11 @@ function llm_choose_move(
                 }
             },
             let ok: _ParsedTurn => {
+                let tkind = classify_thinking_kind(
+                    ok.resolved_model ?? model_name,
+                    ok.thinking,
+                    ok.usage.reasoning_tokens,
+                );
                 if (
                     ctx.ply == 0
                         && st.turns == 1
@@ -854,6 +1042,8 @@ function llm_choose_move(
                             ok.latency_ms,
                             raw_output = ok.raw_output,
                             resolved_model = ok.resolved_model,
+                            thinking = ok.thinking,
+                            thinking_kind = tkind,
                         );
                         transcript = `${transcript}\nTurn ${st.turns} [get_current_board]:\n${view.unicode}\nFEN: ${view.fen}`;
                     },
@@ -868,6 +1058,8 @@ function llm_choose_move(
                             ok.latency_ms,
                             raw_output = ok.raw_output,
                             resolved_model = ok.resolved_model,
+                            thinking = ok.thinking,
+                            thinking_kind = tkind,
                         );
                         transcript = `${transcript}\nTurn ${st.turns} [get_legal_moves]: ${legal_uci.join(", ")}`;
                     },
@@ -883,6 +1075,8 @@ function llm_choose_move(
                                 ok.latency_ms,
                                 raw_output = ok.raw_output,
                                 resolved_model = ok.resolved_model,
+                                thinking = ok.thinking,
+                                thinking_kind = tkind,
                             );
                             return st.to_chosen(uci);
                         }
@@ -898,6 +1092,8 @@ function llm_choose_move(
                             ok.latency_ms,
                             raw_output = ok.raw_output,
                             resolved_model = ok.resolved_model,
+                            thinking = ok.thinking,
+                            thinking_kind = tkind,
                         );
                         transcript = `${transcript}\nTurn ${st.turns} [make_move "${raw_uci}"]: Illegal move. Try another move or call get_legal_moves.`;
                         if (st.mistakes >= MAX_MISTAKES) {
@@ -941,6 +1137,7 @@ class _ParsedDirectMove {
     latency_ms: int,
     raw_output: string?,
     resolved_model: string?,
+    thinking: string?,
 }
 
 type _DirectCall = _ParsedDirectMove | _ModelOutputError;
@@ -1028,6 +1225,7 @@ function invoke_direct_move(
                         raw_output: pf.raw_output,
                         finish_reason: "parse_failed",
                         resolved_model: cap.resolved_model,
+                        thinking: cap.thinking,
                     };
                 },
                 let ref: ai.errors.Refused => {
@@ -1038,6 +1236,7 @@ function invoke_direct_move(
                         raw_output: cap.raw_output,
                         finish_reason: "refused",
                         resolved_model: cap.resolved_model,
+                        thinking: cap.thinking,
                     };
                 },
                 let fr: ai.errors.FinishReasonError => {
@@ -1048,6 +1247,7 @@ function invoke_direct_move(
                         raw_output: fr.raw_output,
                         finish_reason: `${fr.finish_reason}`,
                         resolved_model: cap.resolved_model,
+                        thinking: cap.thinking,
                     };
                 },
                 let nf: ai.errors.NetworkFailure => {
@@ -1100,6 +1300,7 @@ function invoke_direct_move(
                 latency_ms: elapsed_ms(started),
                 raw_output: cap.raw_output,
                 resolved_model: cap.resolved_model,
+                thinking: cap.thinking,
             };
         }
 
@@ -1120,6 +1321,7 @@ function invoke_direct_move(
                     raw_output: pf.raw_output,
                     finish_reason: "parse_failed",
                     resolved_model: cap.resolved_model,
+                    thinking: cap.thinking,
                 };
             },
             let ref: ai.errors.Refused => {
@@ -1130,6 +1332,7 @@ function invoke_direct_move(
                     raw_output: cap.raw_output,
                     finish_reason: "refused",
                     resolved_model: cap.resolved_model,
+                    thinking: cap.thinking,
                 };
             },
             let fr: ai.errors.FinishReasonError => {
@@ -1140,6 +1343,7 @@ function invoke_direct_move(
                     raw_output: fr.raw_output,
                     finish_reason: `${fr.finish_reason}`,
                     resolved_model: cap.resolved_model,
+                    thinking: cap.thinking,
                 };
             },
             let nf: ai.errors.NetworkFailure => {
@@ -1192,6 +1396,7 @@ function invoke_direct_move(
             latency_ms: elapsed_ms(started),
             raw_output: cap.raw_output,
             resolved_model: cap.resolved_model,
+            thinking: cap.thinking,
         };
     }
 }
@@ -1205,6 +1410,7 @@ function llm_choose_move_v3(
     llm_client: ai.Client,
     with_plan: bool = false,
     backoff_secs: int[] = TRANSIENT_BACKOFF_SECS,
+    model_name: string = "",
 ) -> MoveOutcome {
     let legal_uci = bridge
         .legal_moves(ctx.start_fen, moves = ctx.moves_uci)
@@ -1239,11 +1445,22 @@ function llm_choose_move_v3(
                     raw_output = bad.raw_output,
                     finish_reason = bad.finish_reason,
                     resolved_model = bad.resolved_model,
+                    thinking = bad.thinking,
+                    thinking_kind = classify_thinking_kind(
+                        bad.resolved_model ?? model_name,
+                        bad.thinking,
+                        bad.usage.reasoning_tokens,
+                    ),
                 );
                 prev_attempt = bad.raw_output ?? "(invalid response)";
                 retry_feedback = `Your reply could not be parsed (${bad.detail}). Pick strictly one move from the Legal moves list above and return valid JSON.`;
             },
             let ok: _ParsedDirectMove => {
+                let tkind = classify_thinking_kind(
+                    ok.resolved_model ?? model_name,
+                    ok.thinking,
+                    ok.usage.reasoning_tokens,
+                );
                 if (
                     ctx.ply == 0
                         && st.turns == 1
@@ -1265,6 +1482,8 @@ function llm_choose_move_v3(
                         plan = ok.plan,
                         raw_output = ok.raw_output,
                         resolved_model = ok.resolved_model,
+                        thinking = ok.thinking,
+                        thinking_kind = tkind,
                     );
                     return st.to_chosen(uci);
                 }
@@ -1280,6 +1499,8 @@ function llm_choose_move_v3(
                     plan = ok.plan,
                     raw_output = ok.raw_output,
                     resolved_model = ok.resolved_model,
+                    thinking = ok.thinking,
+                    thinking_kind = tkind,
                 );
                 prev_attempt = ok.raw_output ?? if let p: string = ok.plan {
                     `{"plan": "${p}", "uci": "${ok.uci}"}`
@@ -1713,4 +1934,39 @@ test "protocol v3 direct move commits in 1 turn and recovers via multi-turn retr
         },
         MoveFailed => assert.is_true(false),
     }
+}
+
+test "thinking extraction and taxonomy classify summary, raw_cot, redacted, and none" {
+    let openai_body = `{"choices":[{"message":{"role":"assistant","content":"ok","reasoning_content":"Checking castling on d1/g1."}}]}`;
+    assert.equal(
+        extract_reasoning_from_http_body(openai_body) ?? "",
+        "Checking castling on d1/g1.",
+    );
+    let claude_body = `{"content":[{"type":"thinking","thinking":"Evaluating rook lift."},{"type":"text","text":"ok"}]}`;
+    assert.equal(
+        extract_reasoning_from_http_body(claude_body) ?? "",
+        "Evaluating rook lift.",
+    );
+    let resp_body =
+        `{"output":[{"type":"reasoning","summary":[{"text":"Comparing e2e4 and c2c4."}]}]}`;
+    assert.equal(
+        extract_reasoning_from_http_body(resp_body) ?? "",
+        "Comparing e2e4 and c2c4.",
+    );
+    assert.equal(
+        classify_thinking_kind("cc/claude-opus-5(medium)", "Checking castling", 120),
+        "summary",
+    );
+    assert.equal(
+        classify_thinking_kind("mistral/zai-glm-5-3-flash(high)", "Checking castling", 120),
+        "raw_cot",
+    );
+    assert.equal(
+        classify_thinking_kind("cx/gpt-6-luna(medium)", null, 198),
+        "redacted",
+    );
+    assert.equal(
+        classify_thinking_kind("cc/claude-opus-5(none)", null, 0),
+        "none",
+    )
 }

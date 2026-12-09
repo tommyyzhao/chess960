@@ -96,6 +96,24 @@ function stream_enabled() -> bool throws never {
     false
 }
 
+function capture_thinking_enabled() -> bool throws never {
+    if let v: string = safe_env("CHESS960_CAPTURE_THINKING") {
+        let s = v.trim().to_lower_case();
+        return !(s == "0" || s == "false" || s == "no");
+    }
+    true
+}
+
+function archive_dir() -> string? throws never {
+    if let v: string = safe_env("CHESS960_ARCHIVE_DIR") {
+        let s = v.trim();
+        if (s.length() > 0) {
+            return s;
+        }
+    }
+    null
+}
+
 // Single source of truth for OpenAI-compatible LLM clients.
 // Overrides: CHESS960_GATEWAY_URL, CHESS960_GATEWAY_KEY, CHESS960_STREAM.
 // Model argument is the endpoint's model slug, optionally including a thinking/
@@ -124,9 +142,17 @@ function gateway_client(model: string, temperature: float? = GATEWAY_TEMPERATURE
         GATEWAY_TIMEOUT_SECS
     };
     let req_body: json? = if (stream_enabled()) {
-        null
+        if (capture_thinking_enabled()) {
+            { "include_reasoning": true }
+        } else {
+            null
+        }
     } else {
-        { "stream": false }
+        if (capture_thinking_enabled()) {
+            { "stream": false, "include_reasoning": true }
+        } else {
+            { "stream": false }
+        }
     };
     let inner = openai.GenericClient.new(
         model = api_model_slug(model),

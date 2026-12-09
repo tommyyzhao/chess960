@@ -1326,6 +1326,55 @@
     .trace-line.rejected .trace-call { color: var(--accent); font-weight: 600; }
     .trace-meta { color: var(--ink-3); text-align: right; white-space: nowrap; }
 
+    details.thinking-disclosure {
+      margin: 2px 0 8px 26px;
+      border-left: 2px solid var(--rule-strong);
+      padding-left: 10px;
+    }
+
+    details.thinking-disclosure summary {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      cursor: pointer;
+      list-style: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0;
+    }
+
+    details.thinking-disclosure summary::-webkit-details-marker { display: none; }
+    details.thinking-disclosure summary::before {
+      content: "▸";
+      color: var(--ink-3);
+      font-size: 10px;
+    }
+    details.thinking-disclosure[open] summary::before { content: "▾"; }
+    details.thinking-disclosure summary:hover { color: var(--ink); }
+
+    .thinking-kind-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-3);
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      padding: 0 4px;
+    }
+
+    .thinking-body {
+      margin: 6px 0 2px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 240px;
+      overflow-y: auto;
+      padding-right: 6px;
+    }
+
     .trace-footer {
       margin-top: 10px;
       display: flex;
@@ -1753,11 +1802,11 @@
 
     // Reference anchor ladder lines shared across Band 1 & Band 3 (updated dynamically from calibration_10kn)
     const LADDER_REFS_V3 = [
-      { key: "FSF-Elo600-10000n", label: "FSF-600", short: "600", elo: 161 },
-      { key: "FSF-Elo800-10000n", label: "FSF-800", short: "800", elo: 471 },
-      { key: "FSF-Elo900-10000n", label: "FSF-900", short: "900", elo: 900 },
-      { key: "Maia-Elo1100-1n", label: "Maia-1100", short: "M1100", elo: 1177 },
-      { key: "Maia-Elo1900-1n", label: "Maia-1900", short: "M1900", elo: 1394 },
+      { key: "FSF-Elo600-10000n", label: "FSF-600", short: "600", elo: 256 },
+      { key: "FSF-Elo800-10000n", label: "FSF-800", short: "800", elo: 554 },
+      { key: "FSF-Elo900-10000n", label: "FSF-900", short: "900", elo: 967 },
+      { key: "Patricia-L11-50ms", label: "Patricia-L11", short: "P11", elo: 1437 },
+      { key: "Martuni-50ms", label: "Martuni", short: "Mart", elo: 1738 },
     ];
     const LADDER_REFS_V2 = [
       { key: "Random", label: "Rnd", short: "Rnd", elo: -62 },
@@ -1782,6 +1831,8 @@
       heroPlaying: true,
       heroVisible: true,
       heroTimer: null,
+      traceCache: new Map(),
+      tracePending: new Set(),
     };
 
     // Crisp inline SVG Provider Logos & Brand Metadata
@@ -1997,6 +2048,14 @@
           const lbl = m ? `Maia ${m[1]}` : rawName;
           return { title: lbl, effort: "", full: lbl };
         }
+        if (rawName.startsWith("Patricia-L")) {
+          const m = rawName.match(/Patricia-L(\d+)/);
+          const lbl = m ? `Patricia L${m[1]}` : rawName;
+          return { title: lbl, effort: "", full: lbl };
+        }
+        if (rawName.startsWith("Martuni")) {
+          return { title: "Martuni", effort: "", full: "Martuni" };
+        }
         return { title: rawName, effort: "", full: rawName };
       }
 
@@ -2019,6 +2078,7 @@
         "claude-fable-5-2": "Claude Fable 5.2",
         "claude-fable-5-1": "Claude Fable 5.1",
         "claude-opus-5-5": "Claude Opus 5.5",
+        "claude-opus-5": "Claude Opus 5",
         "claude-sonnet-5-5": "Claude Sonnet 5.5",
         "claude-haiku-5-5": "Claude Haiku 5.5",
         "claude-haiku-4-5-20251001": "Claude Haiku 4.5",
@@ -2290,8 +2350,8 @@
       for (const r of refs) {
         const x = sx(r.elo);
         hSvg.appendChild(svgEl("line", { x1: x, y1: 24, x2: x, y2: 30, stroke: "var(--draw)", "stroke-width": 1 }));
-        const align = r.elo < 0 ? "start" : r.short === "M1100" ? "end" : r.short === "M1900" ? "start" : "middle";
-        const dx = r.short === "M1100" ? -2 : r.short === "M1900" ? 2 : 0;
+        const align = r.elo < 0 ? "start" : r.short === "Mart" ? "end" : "middle";
+        const dx = r.short === "Mart" ? -2 : 0;
         hSvg.appendChild(svgEl("text", {
           x: x + dx, y: 21,
           "text-anchor": align,
@@ -2556,8 +2616,8 @@
           "stroke-width": 1,
           "stroke-dasharray": ref.key === "Random" ? "2 3" : "3 3",
         }));
-        const anchorAlign = ref.key.includes("Maia-Elo1100") ? "end" : ref.key.includes("Maia-Elo1900") ? "start" : "middle";
-        const dx = ref.key.includes("Maia-Elo1100") ? -4 : ref.key.includes("Maia-Elo1900") ? 4 : 0;
+        const anchorAlign = ref.key.includes("Martuni") ? "end" : "middle";
+        const dx = ref.key.includes("Martuni") ? -4 : 0;
         svg.appendChild(svgEl("text", {
           x: x + dx, y: 14, "text-anchor": anchorAlign,
           "font-family": "var(--mono)", "font-size": 10, fill: "var(--ink-3)",
@@ -2705,10 +2765,9 @@
       // Horizontal calibrated engine reference lines
       const engineRefs = isV3
         ? [
-            { label: "FSF-800 (471)", elo: 471 },
-            { label: "FSF-900 (900)", elo: 900 },
-            { label: "Maia-1100 (1177)", elo: 1177 },
-            { label: "Maia-1900 (1394)", elo: 1394 },
+            { label: "FSF-800 (554)", elo: 554 },
+            { label: "FSF-900 (967)", elo: 967 },
+            { label: "Patricia-L11 · Lichess 1448 (1437)", elo: 1437 },
           ]
         : [
             { label: "FSF-600 (129)", elo: 129 },
@@ -3208,7 +3267,34 @@
       const games = p.games || [];
       const presets = [];
 
-      // Preset 1 (v3): Fable 5.2 (medium) checkmating Maia-1900 as Black with 960 castling
+      // Preset 0 (v3): First showcase game with captured thinking traces (if any)
+      const thinkingIdx = games.findIndex((e) => e.has_thinking === true);
+      if (thinkingIdx >= 0) {
+        const g = games[thinkingIdx].game;
+        presets.push({
+          id: "thinking-showcase",
+          label: `${shortHeroName(g.white_name, g.white_kind)} vs. ${shortHeroName(g.black_name, g.black_kind)} (thinking)`,
+          gameIdx: thinkingIdx,
+          startPly: Math.min(8, g.plies.length),
+        });
+      }
+
+      // Preset 1 (v3): Fable 5.2 (medium) beating Patricia-L11 (@littlePatricia, 1448 Lichess 960)
+      const fablePatIdx = games.findIndex((e, i) =>
+        i !== thinkingIdx &&
+        ((e.game.white_name.includes("claude-fable-5-2(medium)") && e.game.black_name.includes("Patricia-L11") && e.game.winner === "white") ||
+         (e.game.black_name.includes("claude-fable-5-2(medium)") && e.game.white_name.includes("Patricia-L11") && e.game.winner === "black"))
+      );
+      if (fablePatIdx >= 0) {
+        presets.push({
+          id: "fable-vs-patricia11",
+          label: "Fable 5.2 beats Patricia-L11",
+          gameIdx: fablePatIdx,
+          startPly: Math.min(20, games[fablePatIdx].game.plies.length),
+        });
+      }
+
+      // Preset 2 (v3): Fable 5.2 (medium) checkmating Maia-1900 as Black with 960 castling
       const fableMaiaIdx = games.findIndex((e) =>
         e.game.black_name.includes("claude-fable-5-2(medium)") &&
         e.game.white_name.includes("Maia-Elo1900") &&
@@ -3387,10 +3473,38 @@
           const w = formatModel(g.white_name, g.white_kind).full;
           const b = formatModel(g.black_name, g.black_kind).full;
           const res = g.winner === "white" ? "1–0" : g.winner === "black" ? "0–1" : "½–½";
-          picker.appendChild(el("option", { value: String(idx) }, `#${g.position_id} · ${w} vs ${b} (${res})`));
+          const thTag = e.has_thinking ? " [thinking]" : "";
+          picker.appendChild(el("option", { value: String(idx) }, `#${g.position_id} · ${w} vs ${b} (${res})${thTag}`));
         });
       }
       picker.value = String(state.selectedGameIdx);
+    }
+
+    function ensureGameTraceLoaded(entry, p) {
+      if (!entry || !entry.has_thinking || !entry.file) return null;
+      if (state.traceCache.has(entry.file)) return state.traceCache.get(entry.file);
+      if (!state.tracePending.has(entry.file)) {
+        state.tracePending.add(entry.file);
+        fetch(`traces/${encodeURIComponent(entry.file)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+          .then((data) => {
+            state.tracePending.delete(entry.file);
+            state.traceCache.set(entry.file, data);
+            const cur = (p.games || [])[state.selectedGameIdx];
+            if (cur && cur.file === entry.file) {
+              renderReplayStage(p);
+            }
+          });
+      }
+      return null;
+    }
+
+    function lookupStepThinking(traceDoc, plyNum, turnNum) {
+      if (!traceDoc || !Array.isArray(traceDoc.plies)) return null;
+      const pl = traceDoc.plies.find((x) => x.ply === plyNum);
+      if (!pl || !Array.isArray(pl.turns)) return null;
+      return pl.turns.find((t) => t.turn === turnNum) || null;
     }
 
     function renderReplayStage(p) {
@@ -3540,6 +3654,7 @@
         ]));
 
         const lines = el("div", { class: "trace-lines" });
+        const traceDoc = ensureGameTraceLoaded(entry, p);
         if (activePly.dialog && activePly.dialog.length > 0) {
           const ovh = gameOverheadForSide(g, activePly.side);
           for (const step of activePly.dialog) {
@@ -3567,6 +3682,26 @@
               lines.appendChild(el("div", {
                 style: "font-size:11.5px;color:var(--ink-2);padding:2px 0 6px 26px;font-style:italic;",
               }, `Plan: ${step.plan}`));
+            }
+            const thRec = lookupStepThinking(traceDoc, activePly.ply, step.turn);
+            const thText = (thRec && thRec.thinking) || step.thinking || "";
+            const thKind = (thRec && thRec.thinking_kind) || step.thinking_kind || null;
+            if (thText.trim()) {
+              const kindLabel = thKind === "raw_cot" ? "raw CoT" : "summary";
+              const rTok = (thRec && thRec.reasoning_tokens) || step.reasoning_tokens || 0;
+              const tokNote = rTok > 0 ? ` · ${fmtTok(rTok)} tok` : "";
+              lines.appendChild(el("details", { class: "thinking-disclosure" }, [
+                el("summary", {}, [
+                  "Thinking",
+                  el("span", { class: "thinking-kind-tag" }, kindLabel),
+                  tokNote ? el("span", { style: "color:var(--ink-3);" }, tokNote) : null,
+                ]),
+                el("div", { class: "thinking-body" }, thText.trim()),
+              ]));
+            } else if (entry.has_thinking && state.tracePending.has(entry.file)) {
+              lines.appendChild(el("div", {
+                style: "font-family:var(--mono);font-size:10.5px;color:var(--ink-3);padding:2px 0 6px 26px;",
+              }, "Loading thinking trace…"));
             }
           }
         } else {
@@ -3628,7 +3763,7 @@
       const eloP = document.getElementById("method-elo");
       if (eloP && calReport) {
         eloP.innerHTML =
-          `Joint Davidson-Bradley-Terry MLE over Chess960 games (<code>#518</code> excluded), anchored to <code>Stockfish-Elo1320-10000n = 1320</code> with 95% full-Hessian CIs propagating ${calReport.total_games} calibration games (Fairy-Stockfish, Stockfish, and Maia/lc0).`;
+          `Joint Davidson-Bradley-Terry MLE over Chess960 games (<code>#518</code> excluded), anchored to <code>Stockfish-Elo1320-10000n = 1320</code> with 95% full-Hessian CIs propagating ${calReport.total_games} calibration games (Fairy-Stockfish, Stockfish, Patricia/Martuni Lichess-960 bots, and Maia).`;
       }
       document.getElementById("summary-anchors").textContent =
         `Engine Anchors (${calAnchors.length} · ${calReport ? calReport.total_games : 880} calibration games)`;

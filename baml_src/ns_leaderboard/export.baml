@@ -19,6 +19,7 @@ class SuitePositionInfo {
 class GameEntry {
     file: string,
     game: root.game.GameLog,
+    has_thinking: bool?,
 }
 
 class FlatPlyRow {
@@ -110,9 +111,13 @@ function load_game_entries_from(dir: string) -> GameEntry[] throws baml.errors.I
             },
         };
         if let g: root.game.GameLog = decoded {
+            let trace_exists = baml.fs.exists(`${LEADERBOARD_DIR}/traces/${name}`) catch (e) {
+                baml.errors.Io => false,
+            };
             entries.push(GameEntry {
                 file: name,
                 game: g,
+                has_thinking: if (trace_exists) { true } else { null },
             });
         }
     }

@@ -63,8 +63,95 @@ function try_load_cached(
     null
 }
 
+class TurnTrace {
+    turn: int,
+    thinking: string,
+    thinking_kind: root.game.ThinkingKind,
+    reasoning_tokens: int,
+}
+
+class PlyTrace {
+    ply: int,
+    side: root.game.Side,
+    model: string,
+    turns: TurnTrace[],
+}
+
+class GameTraceSidecar {
+    file: string,
+    position_id: int,
+    white_name: string,
+    black_name: string,
+    plies: PlyTrace[],
+}
+
+function build_sanitized_trace(file_name: string, g: root.game.GameLog) -> GameTraceSidecar?
+    throws never
+{
+    let ply_traces: PlyTrace[] = [];
+    for (let p in g.plies) {
+        let t_list: TurnTrace[] = [];
+        for (let d in p.dialog) {
+            if let th: string = d.thinking {
+                if (th.trim().length() > 0) {
+                    t_list.push(TurnTrace {
+                        turn: d.turn,
+                        thinking: th,
+                        thinking_kind: d.thinking_kind ?? "summary",
+                        reasoning_tokens: d.reasoning_tokens,
+                    });
+                }
+            }
+        }
+        if (t_list.length() > 0) {
+            ply_traces.push(PlyTrace {
+                ply: p.ply,
+                side: p.side,
+                model: if (p.side == "white") {
+                    g.white_name
+                } else {
+                    g.black_name
+                },
+                turns: t_list,
+            });
+        }
+    }
+    if (ply_traces.length() == 0) {
+        return null;
+    }
+    GameTraceSidecar {
+        file: file_name,
+        position_id: g.position_id,
+        white_name: g.white_name,
+        black_name: g.black_name,
+        plies: ply_traces,
+    }
+}
+
+function strip_thinking_from_log(g: root.game.GameLog) -> root.game.GameLog throws never {
+    let clean_plies = g.plies.map((p) -> {
+        let clean_dialog = p.dialog.map((d) -> {
+            root.game.DialogStep {
+                ...d,
+                thinking: null,
+            }
+        });
+        root.game.PlyRecord {
+            ...p,
+            dialog: clean_dialog,
+        }
+    });
+    root.game.GameLog {
+        ...g,
+        plies: clean_plies,
+    }
+}
+
 // Play one game and save its JSON log atomically under games_dir, reusing
 // an existing matching-schema game log unless `force = true`.
+// Full thinking traces are archived to CHESS960_ARCHIVE_DIR (when set), sanitized
+// display traces are written to leaderboard/traces/ for lazy Replay Viewer loading,
+// and bulk public logs under results/games_v3/ keep thinking text stripped.
 function play_and_save(
     position_id: int,
     white: root.game.Player,
@@ -73,12 +160,8 @@ function play_and_save(
     games_dir: string = GAMES_DIR,
     schema_version: int = root.game.GAME_LOG_SCHEMA_VERSION,
 ) -> root.game.GameLog throws root.game.GameError {
-    let path = game_file_path(
-        position_id,
-        white.name(),
-        black.name(),
-        games_dir = games_dir,
-    );
+    let fname = game_file_name(position_id, white.name(), black.name());
+    let path = `${games_dir}/${fname}`;
     if (!force) {
         if let cached: root.game.GameLog = try_load_cached(path, expected_schema = schema_version) {
             log.info(`resume hit: ${path}`);
@@ -86,9 +169,26 @@ function play_and_save(
         }
     }
     let game_log = root.game.play_game(position_id, white, black, schema_version = schema_version);
+    if let arch: string = root.agents.archive_dir() {
+        let arch_dir = `${arch}/games_v3`;
+        baml.fs.mkdir(arch_dir, baml.fs.MkdirOptions { recursive: true });
+        baml.fs.write_atomic(
+            `${arch_dir}/${fname}`,
+            baml.json.stringify(game_log).to_utf8(),
+        );
+    }
+    if let sidecar: GameTraceSidecar = build_sanitized_trace(fname, game_log) {
+        let traces_dir = "leaderboard/traces";
+        baml.fs.mkdir(traces_dir, baml.fs.MkdirOptions { recursive: true });
+        baml.fs.write_atomic(
+            `${traces_dir}/${fname}`,
+            baml.json.stringify(sidecar).to_utf8(),
+        );
+    }
+    let public_log = strip_thinking_from_log(game_log);
     baml.fs.mkdir(games_dir, baml.fs.MkdirOptions { recursive: true });
-    baml.fs.write_atomic(path, baml.json.stringify(game_log).to_utf8());
-    game_log
+    baml.fs.write_atomic(path, baml.json.stringify(public_log).to_utf8());
+    public_log
 }
 
 class _MatchTask {
@@ -654,6 +754,8 @@ function run_anchor_bracket_v3(
     anchor_nodes: int? = DEFAULT_ANCHOR_NODES,
     use_stockfish: bool = false,
     use_maia: bool = false,
+    use_patricia: bool = false,
+    use_martuni: bool = false,
     concurrency: int = 5,
     force: bool = false,
 ) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
@@ -678,7 +780,11 @@ function run_anchor_bracket_v3(
     let tasks: _MatchTask[] = [];
     for (let pos in positions) {
         for (let uci_elo in anchor_elos) {
-            let eng: root.game.Player = if (use_maia) {
+            let eng: root.game.Player = if (use_patricia) {
+                root.game.EnginePlayer.patricia(uci_elo, movetime_ms = 50)
+            } else if (use_martuni) {
+                root.game.EnginePlayer.martuni(movetime_ms = uci_elo)
+            } else if (use_maia) {
                 root.game.EnginePlayer.maia(uci_elo, nodes = 1)
             } else if (use_stockfish) {
                 root.game.EnginePlayer.stockfish_elo(
