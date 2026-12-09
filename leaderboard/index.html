@@ -2403,7 +2403,7 @@
         tr.appendChild(recTd);
 
         // 6. Cost / Game
-        tr.appendChild(el("td", { class: "col-cost" }, fmtUsd(r.avg_cost_usd_per_game, 2)));
+        tr.appendChild(el("td", { class: "col-cost" }, fmtUsd(r.avg_cost_usd_per_game, "auto")));
 
         // 7. Expand chevron
         tr.appendChild(el("td", { class: "col-chev" }, isExpanded ? "▾" : "+"));
@@ -2483,10 +2483,10 @@
       const pairs = [];
       for (const list of families.values()) {
         if (list.length >= 2) {
-          list.sort((a, b) => (effortOrder[a.info.effort] || 2) - (effortOrder[b.info.effort] || 2));
+          list.sort((a, b) => (effortOrder[a.info.effort] ?? 2) - (effortOrder[b.info.effort] ?? 2));
           pairs.push({
             low: list[0],
-            mid: list.length >= 3 ? list[1] : null,
+            mids: list.slice(1, -1),
             high: list[list.length - 1],
           });
         }
@@ -2577,17 +2577,18 @@
           }));
         }
 
-        // Optional medium waypoint dot (e.g. GPT-OSS 120B low -> medium -> high)
-        if (pr.mid) {
-          const xm = sx(pr.mid.m.elo);
+        // Optional intermediate waypoint dots (e.g. minimal -> low -> medium -> high)
+        (pr.mids || []).forEach((midItem, mi) => {
+          const xm = sx(midItem.m.elo);
           svg.appendChild(svgEl("circle", {
-            cx: xm, cy: y, r: 5, fill: "var(--bg)", stroke: "var(--accent)", "stroke-width": 1.8,
+            cx: xm, cy: y, r: 4.8, fill: "var(--bg)", stroke: "var(--accent)", "stroke-width": 1.8,
           }));
+          const dy = mi % 2 === 0 ? 35 : -25;
           svg.appendChild(svgEl("text", {
-            x: xm, y: y + 34, "text-anchor": "middle",
-            "font-family": "var(--mono)", "font-size": 10, fill: "var(--ink-3)",
-          }, `${pr.mid.info.effort} · ${Math.round(pr.mid.m.elo)} (100% comp.)`));
-        }
+            x: xm, y: y + dy, "text-anchor": "middle",
+            "font-family": "var(--mono)", "font-size": 9.8, fill: "var(--ink-3)",
+          }, `${midItem.info.effort} · ${Math.round(midItem.m.elo)}`));
+        });
 
         const tight = Math.abs(x2 - x1) < 72;
         const lowAnchor = tight ? (x1 <= x2 ? "end" : "start") : "middle";
@@ -2651,8 +2652,8 @@
       const padB = 46;
 
       const isV3 = (p.schema_version || 2) >= 3;
-      const minCost = isV3 ? 0.01 : 0.015;
-      const maxCost = isV3 ? 2.0 : 0.55;
+      const minCost = isV3 ? 0.004 : 0.015;
+      const maxCost = isV3 ? 3.5 : 0.55;
       const minLog = Math.log10(minCost);
       const maxLog = Math.log10(maxCost);
       const minElo = 0;
@@ -2699,7 +2700,7 @@
       }
 
       // Log X-axis ticks
-      const xTicks = isV3 ? [0.015, 0.05, 0.15, 0.50, 1.50] : [0.02, 0.05, 0.10, 0.20, 0.40];
+      const xTicks = isV3 ? [0.005, 0.02, 0.08, 0.30, 1.00, 3.00] : [0.02, 0.05, 0.10, 0.20, 0.40];
       for (const c of xTicks) {
         const x = sx(c);
         svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: "var(--rule)", "stroke-width": 1, opacity: 0.6 }));
@@ -2707,7 +2708,7 @@
         svg.appendChild(svgEl("text", {
           x, y: H - padB + 18, "text-anchor": "middle",
           "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
-        }, `$${c.toFixed(2)}`));
+        }, fmtUsd(c, "auto")));
       }
 
       // Axis baselines & captions
@@ -2776,22 +2777,34 @@
       function labelPos(r, info) {
         const cx = sx(r.avg_cost_usd_per_game);
         const cy = sy(r.elo);
+        if (info.familyKey === "claude-opus-5-5" && info.effort === "medium") {
+          return { x: cx - 10, y: cy + 16, anchor: "end" };
+        }
         if (info.familyKey === "claude-opus-5-5") {
-          return { x: cx - 10, y: cy + 4, anchor: "end" };
+          return { x: cx - 10, y: cy - 8, anchor: "end" };
         }
         if (info.familyKey === "claude-sonnet-5-5" && info.effort === "high") {
-          return { x: cx - 10, y: cy + 14, anchor: "end" };
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
+        }
+        if (info.familyKey === "claude-sonnet-5-5" && info.effort === "medium") {
+          return { x: cx + 10, y: cy + 4, anchor: "start" };
         }
         if (info.familyKey === "claude-sonnet-5-5") {
-          return { x: cx - 10, y: cy - 10, anchor: "end" };
+          return { x: cx - 10, y: cy - 8, anchor: "end" };
         }
         if (info.familyKey === "minimax-m3.1-flash") {
           return { x: cx + 10, y: cy - 8, anchor: "start" };
         }
         if (info.familyKey === "claude-haiku-5-5" && info.effort === "high") {
-          return { x: cx - 10, y: cy + 18, anchor: "end" };
+          return { x: cx + 10, y: cy + 15, anchor: "start" };
+        }
+        if (info.familyKey === "claude-haiku-5-5" && info.effort === "medium") {
+          return { x: cx - 10, y: cy + 4, anchor: "end" };
         }
         if (info.familyKey === "claude-haiku-5-5") {
+          return { x: cx - 10, y: cy + 4, anchor: "end" };
+        }
+        if (info.familyKey === "gemini-3.6-flash") {
           return { x: cx + 10, y: cy + 4, anchor: "start" };
         }
         if (info.familyKey === "gpt-oss-120b" && info.effort === "low") {
@@ -2807,10 +2820,13 @@
           return { x: cx + 10, y: cy + 4, anchor: "start" };
         }
         if (info.familyKey === "gpt-6-luna" && info.effort === "medium") {
-          return { x: cx + 10, y: cy - 6, anchor: "start" };
+          return { x: cx + 10, y: cy - 10, anchor: "start" };
+        }
+        if (info.familyKey === "gpt-6-luna" && info.effort === "minimal") {
+          return { x: cx - 10, y: cy + 14, anchor: "end" };
         }
         if (info.familyKey === "gpt-6-luna") {
-          return { x: cx - 10, y: cy + 4, anchor: "end" };
+          return { x: cx - 10, y: cy - 6, anchor: "end" };
         }
         if (info.familyKey === "amazon-ergo" && info.effort === "thinking") {
           return { x: cx + 10, y: cy - 10, anchor: "start" };
@@ -2855,10 +2871,10 @@
         const lp = labelPos(r, info);
         svg.appendChild(svgEl("text", {
           x: lp.x, y: lp.y, "text-anchor": lp.anchor,
-          "font-family": "var(--sans)", "font-size": 12,
+          "font-family": "var(--sans)", "font-size": 11.5,
           "font-weight": onFrontier ? 600 : 500,
           fill: onFrontier ? "var(--ink)" : "var(--ink-2)",
-        }, `${info.full} (${Math.round(r.elo)} · ${fmtUsd(r.avg_cost_usd_per_game, 2)})`));
+        }, `${info.full} (${Math.round(r.elo)} · ${fmtUsd(r.avg_cost_usd_per_game, "auto")})`));
 
         // Explicit callout beneath dominated high-cost outlier
         if (info.familyKey === "mistral-large-4" && leader && r.avg_cost_usd_per_game > leader.avg_cost_usd_per_game * 4) {
