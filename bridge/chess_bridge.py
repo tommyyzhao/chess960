@@ -31,7 +31,12 @@ import chess.pgn
 ENGINE_PATHS = {
     "stockfish": os.environ.get("STOCKFISH_PATH", "stockfish"),
     "fairy-stockfish": os.environ.get("FAIRY_STOCKFISH_PATH", "fairy-stockfish"),
+    "maia": os.environ.get("LC0_PATH", "lc0"),
 }
+
+MAIA_WEIGHTS_DIR = os.path.expanduser(
+    os.environ.get("MAIA_WEIGHTS_DIR", "~/.chess960-weights")
+)
 
 PIECE_VALUES = {
     chess.PAWN: 1,
@@ -124,15 +129,31 @@ def classify_castling_mistake(board: chess.Board, raw_uci: str) -> str | None:
 
 
 class EnginePool:
-    """Reuses up to one warm UCI process per engine kind (stockfish, fairy-stockfish)."""
+    """Reuses up to one warm UCI process per engine kind (stockfish, fairy-stockfish, maia)."""
 
     def __init__(self) -> None:
         self._engines: dict[str, chess.engine.SimpleEngine] = {}
         self._last_config: dict[str, tuple[int | None, int]] = {}
 
-    def _ensure(self, engine_kind: str) -> chess.engine.SimpleEngine:
+    def _ensure(self, engine_kind: str, uci_elo: int | None = None) -> chess.engine.SimpleEngine:
         if engine_kind not in ENGINE_PATHS:
             raise ValueError(f"unknown engine kind: {engine_kind}")
+        if engine_kind == "maia":
+            tier = uci_elo or 1100
+            cache_key = f"maia-{tier}"
+            if cache_key not in self._engines:
+                weights_path = os.path.join(MAIA_WEIGHTS_DIR, f"maia-{tier}.pb.gz")
+                if not os.path.exists(weights_path):
+                    raise ValueError(f"Maia weights not found: {weights_path}")
+                cmd = [
+                    ENGINE_PATHS["maia"],
+                    f"--weights={weights_path}",
+                    "--backend=blas",
+                    "--threads=1",
+                ]
+                eng = chess.engine.SimpleEngine.popen_uci(cmd)
+                self._engines[cache_key] = eng
+            return self._engines[cache_key]
         if engine_kind not in self._engines:
             eng = chess.engine.SimpleEngine.popen_uci(ENGINE_PATHS[engine_kind])
             det_opts: dict[str, Any] = {}
@@ -161,7 +182,13 @@ class EnginePool:
         uci_elo: int | None = None,
         nodes: int | None = None,
     ) -> chess.Move:
-        eng = self._ensure(engine_kind)
+        eng = self._ensure(engine_kind, uci_elo=uci_elo)
+        if engine_kind == "maia":
+            eff_nodes = nodes if (nodes is not None and nodes > 0) else 1
+            result = eng.play(board, chess.engine.Limit(nodes=eff_nodes))
+            if result.move is None:
+                raise RuntimeError("maia returned no move")
+            return result.move
         cfg_key = (uci_elo, level)
         if self._last_config.get(engine_kind) != cfg_key:
             if uci_elo is not None:

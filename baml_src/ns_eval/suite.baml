@@ -653,6 +653,7 @@ function run_anchor_bracket_v3(
     positions_csv: string = "388,600",
     anchor_nodes: int? = DEFAULT_ANCHOR_NODES,
     use_stockfish: bool = false,
+    use_maia: bool = false,
     concurrency: int = 5,
     force: bool = false,
 ) -> string throws baml.errors.InvalidArgument | baml.errors.ParseError {
@@ -677,7 +678,9 @@ function run_anchor_bracket_v3(
     let tasks: _MatchTask[] = [];
     for (let pos in positions) {
         for (let uci_elo in anchor_elos) {
-            let eng: root.game.Player = if (use_stockfish) {
+            let eng: root.game.Player = if (use_maia) {
+                root.game.EnginePlayer.maia(uci_elo, nodes = 1)
+            } else if (use_stockfish) {
                 root.game.EnginePlayer.stockfish_elo(
                     uci_elo,
                     movetime_ms = mt,

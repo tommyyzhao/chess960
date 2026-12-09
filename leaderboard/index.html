@@ -1645,7 +1645,7 @@
         <h2>Reasoning Effort</h2>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
-      <p class="viz-footnote">Hollow: base/low effort. Filled: high effort.</p>
+      <p class="viz-footnote">Hollow: lowest effort tested. Filled: highest effort tested.</p>
     </section>
 
     <section class="band" id="cost-frontier">
@@ -1653,7 +1653,7 @@
         <h2>Cost vs. Elo</h2>
       </div>
       <div class="viz-stage" id="chart-cost-elo"></div>
-      <p class="viz-footnote">Estimated single-side API cost per game (log scale). Dashed lines connect effort levels.</p>
+      <p class="viz-footnote">Estimated single-side API cost per game (log scale). Dashed lines connect effort levels; hover any point for details.</p>
     </section>
 
     <section class="band" id="replay">
@@ -1684,7 +1684,7 @@
         <div class="method-col">
           <h3>Rating</h3>
           <p id="method-elo">
-            Joint Davidson-Bradley-Terry MLE over Chess960 games (<code>#518</code> excluded), anchored to <code>Stockfish-Elo1320-10000n = 1320</code> with 95% full-Hessian CIs propagating 560 calibration games.
+            Joint Davidson-Bradley-Terry MLE over Chess960 games (<code>#518</code> excluded), anchored to <code>Stockfish-Elo1320-10000n = 1320</code> with 95% full-Hessian CIs propagating 880 calibration games (Fairy-Stockfish, Stockfish, and Maia/lc0).
           </p>
         </div>
       </div>
@@ -1744,8 +1744,8 @@
       k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F",
     };
 
-    const ELO_MIN = -100;
-    const ELO_MAX = 1550;
+    const ELO_MIN = -150;
+    const ELO_MAX = 1800;
     const CLEAN_OPENING_PROMPT = 420;
     const OVERHEAD_THRESHOLD = 1000;
     const CLEAN_OPENING_PROMPT_V3 = 1300;
@@ -1753,11 +1753,11 @@
 
     // Reference anchor ladder lines shared across Band 1 & Band 3 (updated dynamically from calibration_10kn)
     const LADDER_REFS_V3 = [
-      { key: "FSF-Elo600-10000n", label: "FSF-600", short: "600", elo: 166 },
-      { key: "FSF-Elo800-10000n", label: "FSF-800", short: "800", elo: 478 },
-      { key: "FSF-Elo900-10000n", label: "FSF-900", short: "900", elo: 911 },
-      { key: "FSF-Elo1200-10000n", label: "FSF-1200", short: "1200", elo: 1030 },
-      { key: "FSF-Elo1500-10000n", label: "FSF-1500", short: "1500", elo: 1271 },
+      { key: "FSF-Elo600-10000n", label: "FSF-600", short: "600", elo: 161 },
+      { key: "FSF-Elo800-10000n", label: "FSF-800", short: "800", elo: 471 },
+      { key: "FSF-Elo900-10000n", label: "FSF-900", short: "900", elo: 900 },
+      { key: "Maia-Elo1100-1n", label: "Maia-1100", short: "M1100", elo: 1177 },
+      { key: "Maia-Elo1900-1n", label: "Maia-1900", short: "M1900", elo: 1394 },
     ];
     const LADDER_REFS_V2 = [
       { key: "Random", label: "Rnd", short: "Rnd", elo: -62 },
@@ -1799,6 +1799,7 @@
       if (s.includes("deepseek")) return { id: "deepseek", label: "DeepSeek", color: "#3B82F6" };
       if (s.includes("mistral")) return { id: "mistral", label: "Mistral", color: "#F97316" };
       if (s.includes("gemini")) return { id: "google", label: "Google", color: "#4285F4" };
+      if (s.includes("grok")) return { id: "xai", label: "xAI", color: "#111318" };
       if (s.includes("amazon") || s.includes("ergo")) return { id: "amazon", label: "Amazon", color: "#F59E0B" };
       return { id: "other", label: "Model", color: "#4B5563" };
     }
@@ -1860,6 +1861,12 @@
       } else if (providerId === "google") {
         svg.appendChild(svgEl("path", {
           d: "M12 3.5C12.8 8.3 15.7 11.2 20.5 12c-4.8.8-7.7 3.7-8.5 8.5-.8-4.8-3.7-7.7-8.5-8.5 4.8-.8 7.7-3.7 8.5-8.5z",
+          fill: "currentColor",
+        }));
+      } else if (providerId === "xai") {
+        // Clean geometric xAI slash-X mark
+        svg.appendChild(svgEl("path", {
+          d: "M4.5 5h3.1l4.4 6.2L16.4 5h3.1l-5.9 8.1L19.8 19h-3.1l-4.7-6.5L7.3 19H4.2l6.2-8.4L4.5 5z",
           fill: "currentColor",
         }));
       } else {
@@ -1985,6 +1992,11 @@
           const lbl = m ? `Stockfish ${m[1]}` : rawName;
           return { title: lbl, effort: "", full: lbl };
         }
+        if (rawName.startsWith("Maia-Elo")) {
+          const m = rawName.match(/Maia-Elo(\d+)/);
+          const lbl = m ? `Maia ${m[1]}` : rawName;
+          return { title: lbl, effort: "", full: lbl };
+        }
         return { title: rawName, effort: "", full: rawName };
       }
 
@@ -2004,11 +2016,15 @@
       }
 
       const map = {
+        "claude-fable-5-2": "Claude Fable 5.2",
+        "claude-fable-5-1": "Claude Fable 5.1",
         "claude-opus-5-5": "Claude Opus 5.5",
         "claude-sonnet-5-5": "Claude Sonnet 5.5",
         "claude-haiku-5-5": "Claude Haiku 5.5",
+        "claude-haiku-4-5-20251001": "Claude Haiku 4.5",
         "gpt-6-luna": "GPT-6 Luna",
         "gpt-oss-120b": "GPT-OSS 120B",
+        "grok-4.7": "Grok 4.7",
         "minimax-m4": "MiniMax M4",
         "minimax-m3.1-flash": "MiniMax M3.1 Flash",
         "gemini-3.6-flash": "Gemini 3.6 Flash",
@@ -2025,9 +2041,13 @@
         .replace(/[-_]+/g, " ")
         .replace(/\b\w/g, (c) => c.toUpperCase());
 
+      // Distinguish dual-route GPT-6 Luna (Responses vs Chat) when same effort exists on both routes
+      const isCodexRoute = rawName.startsWith("cx/gpt-6-luna") && (effort === "low" || effort === "medium" || effort === "high");
+      const displayEffort = isCodexRoute ? `${effort} · codex` : effort;
+
       const isHigh = effort === "thinking" || effort === "high" || effort === "max";
-      const full = effort === "standard" ? title : `${title} (${effort})`;
-      return { title, effort, isHigh, full, familyKey: core.toLowerCase() };
+      const full = effort === "standard" ? title : `${title} (${displayEffort})`;
+      return { title, effort: displayEffort, rawEffort: effort, isHigh, full, familyKey: core.toLowerCase() };
     }
 
     function fmtNum(v, d = 0) {
@@ -2266,12 +2286,12 @@
       const headerCell = document.getElementById("ruler-header");
       headerCell.innerHTML = "";
       const hSvg = svgEl("svg", { viewBox: `0 0 ${rulerW} 30`, width: rulerW, height: 30, style: "display:block;width:100%;max-width:300px;height:30px;overflow:visible;" });
-      hSvg.appendChild(svgEl("text", { x: padL, y: 9, "font-size": 9.5, "font-weight": 600, fill: "var(--ink-3)", "letter-spacing": "0.06em" }, "ANCHORED ELO SCALE (95% CI) · FSF ANCHORS"));
+      hSvg.appendChild(svgEl("text", { x: padL, y: 9, "font-size": 9.5, "font-weight": 600, fill: "var(--ink-3)", "letter-spacing": "0.06em" }, "ANCHORED ELO SCALE (95% CI) · ENGINE ANCHORS"));
       for (const r of refs) {
         const x = sx(r.elo);
         hSvg.appendChild(svgEl("line", { x1: x, y1: 24, x2: x, y2: 30, stroke: "var(--draw)", "stroke-width": 1 }));
-        const align = r.elo < 0 ? "start" : r.short === "900" ? "end" : r.short === "1200" ? "start" : "middle";
-        const dx = r.short === "900" ? -2 : r.short === "1200" ? 2 : 0;
+        const align = r.elo < 0 ? "start" : r.short === "M1100" ? "end" : r.short === "M1900" ? "start" : "middle";
+        const dx = r.short === "M1100" ? -2 : r.short === "M1900" ? 2 : 0;
         hSvg.appendChild(svgEl("text", {
           x: x + dx, y: 21,
           "text-anchor": align,
@@ -2472,16 +2492,23 @@
       const byName = new Map((p.models || []).map((m) => [m.name, m]));
 
       // Pair models belonging to the same family with distinct rated thinking levels
+      // Deduplicate same (familyKey, rawEffort) by picking the higher-sample entry
       const families = new Map();
       for (const m of p.models || []) {
         if (m.elo == null) continue;
         const info = formatModel(m.name, "llm");
-        if (!families.has(info.familyKey)) families.set(info.familyKey, []);
-        families.get(info.familyKey).push({ m, info });
+        const eff = info.rawEffort || info.effort;
+        if (!families.has(info.familyKey)) families.set(info.familyKey, new Map());
+        const byEff = families.get(info.familyKey);
+        const existing = byEff.get(eff);
+        if (!existing || m.games > existing.m.games) {
+          byEff.set(eff, { m, info: { ...info, effort: eff } });
+        }
       }
-      const effortOrder = { minimal: 0, low: 1, standard: 2, medium: 2, thinking: 3, high: 3, max: 4 };
+      const effortOrder = { none: -1, minimal: 0, low: 1, standard: 2, medium: 2, thinking: 3, high: 3, max: 4 };
       const pairs = [];
-      for (const list of families.values()) {
+      for (const byEff of families.values()) {
+        const list = Array.from(byEff.values());
         if (list.length >= 2) {
           list.sort((a, b) => (effortOrder[a.info.effort] ?? 2) - (effortOrder[b.info.effort] ?? 2));
           pairs.push({
@@ -2529,8 +2556,8 @@
           "stroke-width": 1,
           "stroke-dasharray": ref.key === "Random" ? "2 3" : "3 3",
         }));
-        const anchorAlign = ref.key.includes("900") ? "end" : ref.key.includes("1200") ? "start" : "middle";
-        const dx = ref.key.includes("900") ? -4 : ref.key.includes("1200") ? 4 : 0;
+        const anchorAlign = ref.key.includes("Maia-Elo1100") ? "end" : ref.key.includes("Maia-Elo1900") ? "start" : "middle";
+        const dx = ref.key.includes("Maia-Elo1100") ? -4 : ref.key.includes("Maia-Elo1900") ? 4 : 0;
         svg.appendChild(svgEl("text", {
           x: x + dx, y: 14, "text-anchor": anchorAlign,
           "font-family": "var(--mono)", "font-size": 10, fill: "var(--ink-3)",
@@ -2626,7 +2653,7 @@
       });
 
       // Bottom Elo scale ticks
-      for (const tick of [0, 200, 400, 600, 800, 1000, 1200, 1400]) {
+      for (const tick of [0, 300, 600, 900, 1200, 1500, 1800]) {
         const x = sx(tick);
         svg.appendChild(svgEl("text", {
           x, y: H - 4, "text-anchor": "middle",
@@ -2645,7 +2672,7 @@
       if (!rows.length) return;
 
       const W = 832;
-      const H = 340;
+      const H = 420;
       const padL = 56;
       const padR = 36;
       const padT = 24;
@@ -2656,8 +2683,8 @@
       const maxCost = isV3 ? 3.5 : 0.55;
       const minLog = Math.log10(minCost);
       const maxLog = Math.log10(maxCost);
-      const minElo = 0;
-      const maxElo = isV3 ? 1450 : 900;
+      const minElo = isV3 ? -150 : 0;
+      const maxElo = isV3 ? 1650 : 900;
 
       const sx = (c) => padL + ((Math.log10(Math.max(minCost, Math.min(maxCost, c))) - minLog) / (maxLog - minLog)) * (W - padL - padR);
       const sy = (e) => H - padB - ((Math.max(minElo, Math.min(maxElo, e)) - minElo) / (maxElo - minElo)) * (H - padT - padB);
@@ -2665,7 +2692,7 @@
       const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}` });
 
       // Y-axis gridlines & labels
-      const yTicks = isV3 ? [0, 300, 600, 900, 1200] : [0, 200, 400, 600, 800];
+      const yTicks = isV3 ? [0, 300, 600, 900, 1200, 1500] : [0, 200, 400, 600, 800];
       for (const e of yTicks) {
         const y = sy(e);
         svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "var(--rule)", "stroke-width": 1 }));
@@ -2678,9 +2705,10 @@
       // Horizontal calibrated engine reference lines
       const engineRefs = isV3
         ? [
-            { label: "FSF-800-10k (478)", elo: 478 },
-            { label: "FSF-900-10k (911)", elo: 911 },
-            { label: "FSF-1500-10k (1271)", elo: 1271 },
+            { label: "FSF-800 (471)", elo: 471 },
+            { label: "FSF-900 (900)", elo: 900 },
+            { label: "Maia-1100 (1177)", elo: 1177 },
+            { label: "Maia-1900 (1394)", elo: 1394 },
           ]
         : [
             { label: "FSF-600 (129)", elo: 129 },
@@ -2773,117 +2801,87 @@
         }
       }
 
-      // Custom label placement offsets per model family so zero labels collide
-      function labelPos(r, info) {
-        const cx = sx(r.avg_cost_usd_per_game);
-        const cy = sy(r.elo);
-        if (info.familyKey === "claude-opus-5-5" && info.effort === "medium") {
-          return { x: cx - 10, y: cy + 16, anchor: "end" };
-        }
-        if (info.familyKey === "claude-opus-5-5") {
-          return { x: cx - 10, y: cy - 8, anchor: "end" };
-        }
-        if (info.familyKey === "claude-sonnet-5-5" && info.effort === "high") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "claude-sonnet-5-5" && info.effort === "medium") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "claude-sonnet-5-5") {
-          return { x: cx - 10, y: cy - 8, anchor: "end" };
-        }
-        if (info.familyKey === "minimax-m3.1-flash") {
-          return { x: cx + 10, y: cy - 8, anchor: "start" };
-        }
-        if (info.familyKey === "claude-haiku-5-5" && info.effort === "high") {
-          return { x: cx + 10, y: cy + 15, anchor: "start" };
-        }
-        if (info.familyKey === "claude-haiku-5-5" && info.effort === "medium") {
-          return { x: cx - 10, y: cy + 4, anchor: "end" };
-        }
-        if (info.familyKey === "claude-haiku-5-5") {
-          return { x: cx - 10, y: cy + 4, anchor: "end" };
-        }
-        if (info.familyKey === "gemini-3.6-flash") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "gpt-oss-120b" && info.effort === "low") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "gpt-oss-120b" && info.effort === "high") {
-          return { x: cx + 10, y: cy + 14, anchor: "start" };
-        }
-        if (info.familyKey === "gpt-oss-120b") {
-          return { x: cx + 10, y: cy - 8, anchor: "start" };
-        }
-        if (info.familyKey === "gpt-6-luna" && info.effort === "high") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "gpt-6-luna" && info.effort === "medium") {
-          return { x: cx + 10, y: cy - 10, anchor: "start" };
-        }
-        if (info.familyKey === "gpt-6-luna" && info.effort === "minimal") {
-          return { x: cx - 10, y: cy + 14, anchor: "end" };
-        }
-        if (info.familyKey === "gpt-6-luna") {
-          return { x: cx - 10, y: cy - 6, anchor: "end" };
-        }
-        if (info.familyKey === "amazon-ergo" && info.effort === "thinking") {
-          return { x: cx + 10, y: cy - 10, anchor: "start" };
-        }
-        if (info.familyKey === "amazon-ergo") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "zai-glm-5-3-flash" && info.effort === "high") {
-          return { x: cx - 10, y: cy - 8, anchor: "end" };
-        }
-        if (info.familyKey === "zai-glm-5-3-flash") {
-          return { x: cx + 10, y: cy + 12, anchor: "start" };
-        }
-        if (info.familyKey === "zai-glm-5-3" && info.effort === "high") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "zai-glm-5-3") {
-          return { x: cx + 10, y: cy - 8, anchor: "start" };
-        }
-        if (info.familyKey === "deepseek-v4-1-flash-1017") {
-          return { x: cx + 10, y: cy + 4, anchor: "start" };
-        }
-        if (info.familyKey === "mistral-large-4") {
-          return { x: cx + 6, y: cy - 16, anchor: "end" };
-        }
-        return { x: cx + 10, y: cy + 4, anchor: "start" };
-      }
-
-      // Plot points & direct labels
+      // Plot points with native hover tooltips + collision-free direct labels
       const leader = rows.reduce((a, b) => (b.elo > a.elo ? b : a), rows[0]);
+
+      // Best-Elo representative per family (plus all Pareto frontier entries) gets label priority
+      const bestByFamily = new Map();
+      for (const r of rows) {
+        const fam = formatModel(r.name, "llm").familyKey;
+        const cur = bestByFamily.get(fam);
+        if (!cur || r.elo > cur.elo) bestByFamily.set(fam, r);
+      }
+      const prioritySet = new Set([...frontierSet, ...Array.from(bestByFamily.values()).map((r) => r.name)]);
+
       for (const r of rows) {
         const info = formatModel(r.name, "llm");
         const cx = sx(r.avg_cost_usd_per_game);
         const cy = sy(r.elo);
         const onFrontier = frontierSet.has(r.name);
-        svg.appendChild(svgEl("circle", {
-          cx, cy, r: r.name === leader.name ? 6.5 : 5,
+        const circle = svgEl("circle", {
+          cx, cy, r: r.name === leader.name ? 6.5 : onFrontier ? 5.2 : 4.2,
           fill: onFrontier ? "var(--accent)" : "var(--ink)",
-          stroke: "var(--bg)", "stroke-width": 1.5,
-        }));
+          opacity: onFrontier ? 1 : 0.78,
+          stroke: "var(--bg)", "stroke-width": 1.4,
+        });
+        circle.appendChild(svgEl("title", {}, `${info.full} · ${Math.round(r.elo)} Elo · ${fmtUsd(r.avg_cost_usd_per_game, "auto")}/g (${r.games}g)`));
+        svg.appendChild(circle);
+      }
 
-        const lp = labelPos(r, info);
-        svg.appendChild(svgEl("text", {
-          x: lp.x, y: lp.y, "text-anchor": lp.anchor,
-          "font-family": "var(--sans)", "font-size": 11.5,
-          "font-weight": onFrontier ? 600 : 500,
-          fill: onFrontier ? "var(--ink)" : "var(--ink-2)",
-        }, `${info.full} (${Math.round(r.elo)} · ${fmtUsd(r.avg_cost_usd_per_game, "auto")})`));
+      // Greedy bounding-box label placement: Pareto frontier first, then family leaders, zero overlap
+      const placedBoxes = [];
+      const collides = (box) => {
+        if (box.x1 < padL + 2 || box.x2 > W - padR + 2 || box.y1 < padT - 6 || box.y2 > H - padB + 2) return true;
+        for (const b of placedBoxes) {
+          if (box.x1 < b.x2 + 4 && box.x2 + 4 > b.x1 && box.y1 < b.y2 + 3 && box.y2 + 3 > b.y1) return true;
+        }
+        return false;
+      };
 
-        // Explicit callout beneath dominated high-cost outlier
-        if (info.familyKey === "mistral-large-4" && leader && r.avg_cost_usd_per_game > leader.avg_cost_usd_per_game * 4) {
-          const mult = Math.round(r.avg_cost_usd_per_game / leader.avg_cost_usd_per_game);
-          const gap = Math.round(leader.elo - r.elo);
-          svg.appendChild(svgEl("text", {
-            x: cx + 6, y: cy + 22, "text-anchor": "end",
-            "font-family": "var(--mono)", "font-size": 10.5, fill: "var(--ink-3)",
-          }, `${mult}× cost of leader, −${gap} Elo below frontier`));
+      const labelOrder = rows.slice().sort((a, b) => {
+        const fa = frontierSet.has(a.name) ? 0 : prioritySet.has(a.name) ? 1 : 2;
+        const fb = frontierSet.has(b.name) ? 0 : prioritySet.has(b.name) ? 1 : 2;
+        if (fa !== fb) return fa - fb;
+        return b.elo - a.elo;
+      });
+
+      for (const r of labelOrder) {
+        if (!prioritySet.has(r.name)) continue;
+        const info = formatModel(r.name, "llm");
+        const onFrontier = frontierSet.has(r.name);
+        const cx = sx(r.avg_cost_usd_per_game);
+        const cy = sy(r.elo);
+        const txt = `${info.full} (${Math.round(r.elo)} · ${fmtUsd(r.avg_cost_usd_per_game, "auto")})`;
+        const estW = txt.length * 6.1;
+        const estH = 13;
+
+        const candidates = [
+          { x: cx - 10, y: cy + 4, anchor: "end" },
+          { x: cx + 10, y: cy + 4, anchor: "start" },
+          { x: cx - 10, y: cy - 9, anchor: "end" },
+          { x: cx + 10, y: cy - 9, anchor: "start" },
+          { x: cx - 10, y: cy + 16, anchor: "end" },
+          { x: cx + 10, y: cy + 16, anchor: "start" },
+        ];
+        // Prefer right-side placement on left half of chart, left-side on right half
+        if (cx < (padL + W - padR) * 0.55) {
+          candidates.sort((a, b) => (a.anchor === "start" ? -1 : 1) - (b.anchor === "start" ? -1 : 1));
+        }
+
+        for (const cand of candidates) {
+          const x1 = cand.anchor === "end" ? cand.x - estW : cand.x;
+          const x2 = cand.anchor === "end" ? cand.x : cand.x + estW;
+          const box = { x1, x2, y1: cand.y - estH + 2, y2: cand.y + 2 };
+          if (!collides(box)) {
+            placedBoxes.push(box);
+            svg.appendChild(svgEl("text", {
+              x: cand.x, y: cand.y, "text-anchor": cand.anchor,
+              "font-family": "var(--sans)", "font-size": 11,
+              "font-weight": onFrontier ? 600 : 500,
+              fill: onFrontier ? "var(--ink)" : "var(--ink-2)",
+            }, txt));
+            break;
+          }
         }
       }
 
@@ -2976,13 +2974,14 @@
         g.plies.length <= 65
       );
 
-      // 3. Flagship Anthropic Derby: Sonnet vs Opus checkmate with Chess960 castling
+      // 3. Flagship Anthropic Derby: Fable 5.2 vs Opus 5.5 checkmate with Chess960 castling
       tryPick((g) =>
         g.white_kind === "llm" && g.black_kind === "llm" &&
+        (g.white_name.includes("claude-fable-5-2") || g.black_name.includes("claude-fable-5-2")) &&
         (g.white_name.includes("claude-opus") || g.black_name.includes("claude-opus")) &&
-        (g.white_name.includes("claude-sonnet") || g.black_name.includes("claude-sonnet")) &&
         g.reason === "checkmate" &&
-        g.plies.some((pl) => pl.is_castling)
+        g.plies.some((pl) => pl.is_castling) &&
+        g.plies.length <= 60
       );
 
       // 4. Open-weight GPT-OSS vs Claude Sonnet checkmate with Chess960 castling
@@ -3209,7 +3208,52 @@
       const games = p.games || [];
       const presets = [];
 
-      // Preset 1 (v3): Opus 5.5 checkmating FSF-Elo1500-10000n as Black
+      // Preset 1 (v3): Fable 5.2 (medium) checkmating Maia-1900 as Black with 960 castling
+      const fableMaiaIdx = games.findIndex((e) =>
+        e.game.black_name.includes("claude-fable-5-2(medium)") &&
+        e.game.white_name.includes("Maia-Elo1900") &&
+        e.game.winner === "black"
+      );
+      if (fableMaiaIdx >= 0) {
+        presets.push({
+          id: "fable-vs-maia1900",
+          label: "Fable 5.2 beats Maia-1900",
+          gameIdx: fableMaiaIdx,
+          startPly: Math.min(20, games[fableMaiaIdx].game.plies.length),
+        });
+      }
+
+      // Preset 2 (v3): Fable 5.2 (medium) beating Stockfish-1320 with 960 castling
+      const fableSfIdx = games.findIndex((e) =>
+        e.game.white_name.includes("claude-fable-5-2(medium)") &&
+        e.game.black_name.includes("Stockfish-Elo1320") &&
+        e.game.winner === "white"
+      );
+      if (fableSfIdx >= 0) {
+        presets.push({
+          id: "fable-vs-sf1320",
+          label: "Fable 5.2 beats SF-1320",
+          gameIdx: fableSfIdx,
+          startPly: Math.min(24, games[fableSfIdx].game.plies.length),
+        });
+      }
+
+      // Preset 3 (v3): Fable 5.2 vs Opus 5.5 H2H showdown
+      const fableOpusIdx = games.findIndex((e) =>
+        e.game.white_name.includes("claude-opus") &&
+        e.game.black_name.includes("claude-fable-5-2(medium)") &&
+        e.game.winner === "black"
+      );
+      if (fableOpusIdx >= 0) {
+        presets.push({
+          id: "fable-vs-opus",
+          label: "Fable 5.2 vs. Opus 5.5",
+          gameIdx: fableOpusIdx,
+          startPly: Math.min(18, games[fableOpusIdx].game.plies.length),
+        });
+      }
+
+      // Preset 4 (v3): Opus 5.5 checkmating FSF-Elo1500-10000n as Black
       const opusWinIdx = games.findIndex((e) =>
         e.game.black_name.includes("claude-opus") &&
         e.game.white_name.includes("FSF-Elo1500") &&
@@ -3224,7 +3268,7 @@
         });
       }
 
-      // Preset 2 (v3): GLM 5.3 Flash (high) winning vs FSF-900 (#2 value leader)
+      // Preset 5 (v3): GLM 5.3 Flash (high) winning vs FSF-900 (value leader)
       const glmWinIdx = games.findIndex((e) =>
         (e.game.white_name.includes("zai-glm-5-3-flash(high)") && e.game.black_name.includes("FSF-Elo900") && e.game.winner === "white") ||
         (e.game.black_name.includes("zai-glm-5-3-flash(high)") && e.game.white_name.includes("FSF-Elo900") && e.game.winner === "black")
@@ -3581,8 +3625,13 @@
       const arenaByName = new Map((p.anchors || []).map((a) => [a.name, a]));
       const calReport = p.calibration_10kn || p.calibration_100ms;
       const calAnchors = calReport ? calReport.anchors.slice().sort((a, b) => b.elo - a.elo) : [];
+      const eloP = document.getElementById("method-elo");
+      if (eloP && calReport) {
+        eloP.innerHTML =
+          `Joint Davidson-Bradley-Terry MLE over Chess960 games (<code>#518</code> excluded), anchored to <code>Stockfish-Elo1320-10000n = 1320</code> with 95% full-Hessian CIs propagating ${calReport.total_games} calibration games (Fairy-Stockfish, Stockfish, and Maia/lc0).`;
+      }
       document.getElementById("summary-anchors").textContent =
-        `Engine Anchors (${calAnchors.length} · ${calReport ? calReport.total_games : 560} calibration games)`;
+        `Engine Anchors (${calAnchors.length} · ${calReport ? calReport.total_games : 880} calibration games)`;
       const aTbody = document.querySelector("#anchors-table tbody");
       aTbody.innerHTML = "";
       for (const ca of calAnchors) {

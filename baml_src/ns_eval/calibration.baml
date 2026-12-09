@@ -51,6 +51,9 @@ function calibration_players(nodes: int? = null) -> root.game.Player[] {
             root.game.EnginePlayer.fairy(1500, movetime_ms = mt, nodes = nodes),
             root.game.EnginePlayer.stockfish_elo(1320, movetime_ms = mt, nodes = nodes),
             root.game.EnginePlayer.stockfish_elo(1600, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.maia(1100, nodes = 1),
+            root.game.EnginePlayer.maia(1500, nodes = 1),
+            root.game.EnginePlayer.maia(1900, nodes = 1),
         ];
     }
     [
@@ -151,6 +154,14 @@ function run_calibration(
             (8, 9), // FSF-1500 vs SF-1320
             (8, 10), // FSF-1500 vs SF-1600
             (9, 10), // SF-1320 vs SF-1600
+            (5, 11), // FSF-900 vs Maia-1100
+            (7, 11), // FSF-1200 vs Maia-1100
+            (7, 12), // FSF-1200 vs Maia-1500
+            (8, 12), // FSF-1500 vs Maia-1500
+            (8, 13), // FSF-1500 vs Maia-1900
+            (9, 13), // SF-1320 vs Maia-1900
+            (11, 12), // Maia-1100 vs Maia-1500
+            (12, 13), // Maia-1500 vs Maia-1900
         ]
     } else {
         [

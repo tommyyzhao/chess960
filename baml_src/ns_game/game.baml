@@ -179,11 +179,22 @@ class EnginePlayer {
         }
     }
 
+    function maia(uci_elo: int, nodes: int = 1) -> Self {
+        EnginePlayer {
+            engine: "maia",
+            level: 0,
+            movetime_ms: 0,
+            uci_elo: uci_elo,
+            nodes: nodes,
+        }
+    }
+
     implements Player {
         function name(self) -> string {
             let prefix = match (self.engine) {
                 "stockfish" => "Stockfish",
                 "fairy-stockfish" => "FSF",
+                "maia" => "Maia",
             };
             let budget = if let n: int = self.nodes {
                 `${n}n`

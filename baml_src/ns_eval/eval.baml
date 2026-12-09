@@ -219,6 +219,12 @@ function model_price_per_million(base_model: string) -> (float, float)? throws n
     if (m.includes("gemini") && m.includes("flash")) {
         return (0.15, 0.60);
     }
+    if (m.includes("grok-4.7") || m.includes("grok-4.6")) {
+        return (2.00, 10.00);
+    }
+    if (m.includes("fable")) {
+        return (10.00, 50.00);
+    }
     if (m.includes("haiku")) {
         return (0.80, 4.00);
     }
