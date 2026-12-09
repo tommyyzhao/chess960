@@ -3,111 +3,111 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>FischerBench · Chess960 LLM Benchmark</title>
+  <title>FischerBench</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111318'/%3E%3Cpath d='M16 6.5a3.5 3.5 0 0 0-2.06 6.33C12.35 13.86 11.2 15.6 11.2 17.6c0 1.4.65 2.66 1.67 3.48-2.07.74-4.87 3.2-4.87 6.42h16c0-3.22-2.8-5.68-4.87-6.42 1.02-.82 1.67-2.08 1.67-3.48 0-2-1.15-3.74-2.74-4.77A3.5 3.5 0 0 0 16 6.5z' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #F8F6F1;
-      --bg-subtle: #EFECE4;
-      --surface: rgba(255, 254, 250, 0.86);
-      --surface-solid: #FFFEFA;
-      --ink: #161822;
-      --ink-2: #4A4E5C;
-      --ink-3: #7E8394;
-      --rule: #E2DDD2;
-      --rule-strong: #1E2230;
-      --accent: #4F46E5;
-      --accent-soft: #6366F1;
-      --accent-wash: #EEF0FF;
-      --warm: #C84B31;
-      --win: #237A57;
-      --draw: #A8ADB8;
-      --loss: #C84B31;
-      --sq-light: #F3EDE2;
-      --sq-dark: #B6AC9C;
-      --sq-hi: #C7CEFC;
-      --sq-hi-dark: #939CE0;
-      --hero-sky-top: #74AAE0;
-      --hero-sky-mid: #AED1F2;
-      --hero-sky-mist: #E7E6DF;
-      --hero-ground: #D9CBB7;
-      --hero-grid: rgba(79, 70, 229, 0.14);
+      --bg: #FFFFFF;
+      --bg-subtle: #F6F7F9;
+      --surface: #FFFFFF;
+      --surface-solid: #FFFFFF;
+      --ink: #111318;
+      --ink-2: #4B5563;
+      --ink-3: #6B7280;
+      --rule: #E5E7EB;
+      --rule-strong: #111318;
+      --accent: #2563EB;
+      --accent-soft: #3B82F6;
+      --accent-wash: #EFF6FF;
+      --warm: #DC2626;
+      --win: #15803D;
+      --draw: #9CA3AF;
+      --loss: #DC2626;
+      --sq-light: #F3EFE6;
+      --sq-dark: #B5C2D1;
+      --sq-hi: #BFDBFE;
+      --sq-hi-dark: #93C5FD;
+      --hero-sky-top: #7DB0E2;
+      --hero-sky-mid: #B5D5F3;
+      --hero-sky-mist: #E9EEF3;
+      --hero-ground: #E2DBD0;
+      --hero-grid: rgba(37, 99, 235, 0.14);
       --hero-title: #FFFFFF;
-      --hero-title-shadow: 0 4px 26px rgba(32, 62, 106, 0.28), 0 1px 2px rgba(24, 44, 80, 0.22);
-      --hero-sub: rgba(22, 24, 34, 0.78);
-      --topbar-bg: rgba(248, 246, 241, 0.72);
-      --display: "Instrument Serif", "Newsreader", Georgia, serif;
-      --serif: "Newsreader", "Source Serif 4", Georgia, "Times New Roman", serif;
+      --hero-title-shadow: 0 3px 20px rgba(24, 52, 92, 0.24), 0 1px 2px rgba(24, 44, 80, 0.18);
+      --hero-sub: rgba(17, 19, 24, 0.72);
+      --topbar-bg: rgba(255, 255, 255, 0.94);
+      --display: "Instrument Serif", Georgia, serif;
       --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
       --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: #0E1016;
-        --bg-subtle: #161923;
-        --surface: rgba(21, 24, 34, 0.88);
-        --surface-solid: #171A25;
-        --ink: #F2F4F9;
-        --ink-2: #AEB4C6;
-        --ink-3: #7A8196;
-        --rule: #252938;
-        --rule-strong: #DCE1EE;
-        --accent: #818CF8;
-        --accent-soft: #A5B4FC;
-        --accent-wash: #1E213D;
-        --warm: #E26A56;
-        --win: #52B788;
-        --draw: #636A7E;
-        --loss: #E26A56;
-        --sq-light: #363A48;
-        --sq-dark: #222530;
-        --sq-hi: #4B5296;
-        --sq-hi-dark: #3A407A;
-        --hero-sky-top: #121B33;
-        --hero-sky-mid: #1B2747;
-        --hero-sky-mist: #1B2032;
-        --hero-ground: #151722;
-        --hero-grid: rgba(129, 140, 248, 0.16);
-        --hero-title: #F7F9FF;
-        --hero-title-shadow: 0 4px 32px rgba(79, 70, 229, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
-        --hero-sub: rgba(220, 226, 245, 0.78);
-        --topbar-bg: rgba(14, 16, 22, 0.76);
+        --bg: #0D0F14;
+        --bg-subtle: #151821;
+        --surface: #13161E;
+        --surface-solid: #13161E;
+        --ink: #F3F4F6;
+        --ink-2: #9CA3AF;
+        --ink-3: #6B7280;
+        --rule: #232733;
+        --rule-strong: #D1D5DB;
+        --accent: #60A5FA;
+        --accent-soft: #93C5FD;
+        --accent-wash: #172033;
+        --warm: #F87171;
+        --win: #4ADE80;
+        --draw: #6B7280;
+        --loss: #F87171;
+        --sq-light: #353B48;
+        --sq-dark: #222631;
+        --sq-hi: #2B4C7E;
+        --sq-hi-dark: #1E3A5F;
+        --hero-sky-top: #111D33;
+        --hero-sky-mid: #192947;
+        --hero-sky-mist: #181E2B;
+        --hero-ground: #13161E;
+        --hero-grid: rgba(96, 165, 250, 0.14);
+        --hero-title: #F9FAFB;
+        --hero-title-shadow: 0 3px 24px rgba(0, 0, 0, 0.45);
+        --hero-sub: rgba(229, 231, 235, 0.72);
+        --topbar-bg: rgba(13, 15, 20, 0.94);
       }
     }
 
     :root[data-theme="dark"] {
-      --bg: #0E1016;
-      --bg-subtle: #161923;
-      --surface: rgba(21, 24, 34, 0.88);
-      --surface-solid: #171A25;
-      --ink: #F2F4F9;
-      --ink-2: #AEB4C6;
-      --ink-3: #7A8196;
-      --rule: #252938;
-      --rule-strong: #DCE1EE;
-      --accent: #818CF8;
-      --accent-soft: #A5B4FC;
-      --accent-wash: #1E213D;
-      --warm: #E26A56;
-      --win: #52B788;
-      --draw: #636A7E;
-      --loss: #E26A56;
-      --sq-light: #363A48;
-      --sq-dark: #222530;
-      --sq-hi: #4B5296;
-      --sq-hi-dark: #3A407A;
-      --hero-sky-top: #121B33;
-      --hero-sky-mid: #1B2747;
-      --hero-sky-mist: #1B2032;
-      --hero-ground: #151722;
-      --hero-grid: rgba(129, 140, 248, 0.16);
-      --hero-title: #F7F9FF;
-      --hero-title-shadow: 0 4px 32px rgba(79, 70, 229, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
-      --hero-sub: rgba(220, 226, 245, 0.78);
-      --topbar-bg: rgba(14, 16, 22, 0.76);
+      --bg: #0D0F14;
+      --bg-subtle: #151821;
+      --surface: #13161E;
+      --surface-solid: #13161E;
+      --ink: #F3F4F6;
+      --ink-2: #9CA3AF;
+      --ink-3: #6B7280;
+      --rule: #232733;
+      --rule-strong: #D1D5DB;
+      --accent: #60A5FA;
+      --accent-soft: #93C5FD;
+      --accent-wash: #172033;
+      --warm: #F87171;
+      --win: #4ADE80;
+      --draw: #6B7280;
+      --loss: #F87171;
+      --sq-light: #353B48;
+      --sq-dark: #222631;
+      --sq-hi: #2B4C7E;
+      --sq-hi-dark: #1E3A5F;
+      --hero-sky-top: #111D33;
+      --hero-sky-mid: #192947;
+      --hero-sky-mist: #181E2B;
+      --hero-ground: #13161E;
+      --hero-grid: rgba(96, 165, 250, 0.14);
+      --hero-title: #F9FAFB;
+      --hero-title-shadow: 0 3px 24px rgba(0, 0, 0, 0.45);
+      --hero-sub: rgba(229, 231, 235, 0.72);
+      --topbar-bg: rgba(13, 15, 20, 0.94);
     }
 
     /* Floating Minimalist Top Bar */
@@ -124,47 +124,44 @@
       padding: 12px 24px;
       background: transparent;
       border-bottom: 1px solid transparent;
-      transition: background 0.22s ease, border-color 0.22s ease, backdrop-filter 0.22s ease;
+      transition: background 0.2s ease, border-color 0.2s ease;
     }
 
     nav.topbar.scrolled {
       background: var(--topbar-bg);
       border-bottom-color: var(--rule);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
     }
 
     .brand-lockup {
       display: inline-flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       text-decoration: none;
       color: var(--ink);
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
     }
 
     .brand-mark {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       border-radius: 5px;
-      background: var(--accent);
-      color: #FFFFFF;
-      box-shadow: 0 2px 8px rgba(79, 70, 229, 0.28);
+      background: var(--ink);
+      color: var(--bg);
     }
 
     .topbar-links {
       display: flex;
       align-items: center;
       gap: 16px;
-      font-family: var(--mono);
-      font-size: 11.5px;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 500;
     }
 
     .topbar-links a {
@@ -174,27 +171,26 @@
     }
 
     .topbar-links a:hover {
-      color: var(--accent);
+      color: var(--ink);
     }
 
     .theme-toggle {
       appearance: none;
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 999px;
-      padding: 4px 11px;
-      font-family: var(--mono);
-      font-size: 10.5px;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-family: var(--sans);
+      font-size: 12px;
       font-weight: 500;
       color: var(--ink-2);
       cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.14s, color 0.14s, background 0.14s;
+      transition: border-color 0.14s, color 0.14s;
     }
 
     .theme-toggle:hover {
-      border-color: var(--accent);
-      color: var(--accent);
+      border-color: var(--ink);
+      color: var(--ink);
     }
 
     /* Full-Bleed Atmospheric Sunlit Hero */
@@ -299,47 +295,21 @@
       z-index: 5;
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      padding: 3px 9px;
+      padding: 2px 8px;
       background: var(--accent);
       color: #FFFFFF;
       font-family: var(--mono);
       font-size: 10.5px;
       font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      box-shadow: 0 3px 12px rgba(79, 70, 229, 0.34);
-    }
-
-    .live-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #A7F3D0;
-      box-shadow: 0 0 0 2px rgba(167, 243, 208, 0.32);
-      animation: livePulse 1.6s ease-in-out infinite;
-    }
-
-    .live-dot.paused {
-      background: #FDE68A;
-      animation: none;
-    }
-
-    @keyframes livePulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.45; transform: scale(0.82); }
+      letter-spacing: 0.04em;
     }
 
     .hero-card {
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 10px;
+      border-radius: 8px;
       padding: 10px;
-      box-shadow:
-        0 20px 50px rgba(20, 24, 42, 0.14),
-        0 4px 12px rgba(20, 24, 42, 0.07);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 32px rgba(17, 19, 24, 0.10);
     }
 
     .hero-player {
@@ -347,16 +317,16 @@
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 7px 9px;
-      border-radius: 7px;
+      padding: 6px 8px;
+      border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
-      transition: background 0.18s ease, border-color 0.18s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .hero-player.to-move {
       background: var(--accent-wash);
-      border-color: rgba(79, 70, 229, 0.28);
+      border-color: rgba(37, 99, 235, 0.24);
     }
 
     .hero-player-left {
@@ -466,10 +436,9 @@
     .hero-board-wrap {
       position: relative;
       margin: 7px 0;
-      border-radius: 6px;
+      border-radius: 5px;
       overflow: hidden;
-      border: 1px solid rgba(22, 24, 34, 0.24);
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(17, 19, 24, 0.18);
     }
 
     .hero-board {
@@ -479,28 +448,6 @@
       width: 100%;
       aspect-ratio: 1 / 1;
       user-select: none;
-    }
-
-    .hero-start-banner {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 4;
-      background: rgba(22, 24, 34, 0.86);
-      color: #FFFFFF;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-family: var(--mono);
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      white-space: nowrap;
-      pointer-events: none;
-      backdrop-filter: blur(8px);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-      border: 1px solid rgba(129, 140, 248, 0.45);
-      transition: opacity 0.25s ease;
     }
 
     .hero-controls {
@@ -526,43 +473,40 @@
       border: 1px solid var(--rule);
       border-radius: 6px;
       color: var(--ink);
-      font-family: var(--mono);
-      font-size: 11px;
+      font-family: var(--sans);
+      font-size: 12px;
       font-weight: 500;
-      padding: 5px 10px;
+      padding: 4px 10px;
       cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: border-color 0.14s, color 0.14s, background 0.14s;
+      transition: border-color 0.14s, color 0.14s;
     }
 
     .hero-btn:hover {
-      border-color: var(--accent);
-      color: var(--accent);
+      border-color: var(--ink);
     }
 
     .hero-btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #FFFFFF;
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
     }
 
     .hero-btn.primary:hover {
-      opacity: 0.92;
-      color: #FFFFFF;
+      opacity: 0.88;
     }
 
     .hero-move-readout {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 11.5px;
       color: var(--ink-2);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 195px;
+      max-width: 210px;
     }
 
     .hero-match-pills {
-      margin-top: 10px;
+      margin-top: 8px;
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
@@ -576,18 +520,18 @@
       gap: 5px;
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-family: var(--mono);
-      font-size: 10.5px;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-family: var(--sans);
+      font-size: 11.5px;
+      font-weight: 500;
       color: var(--ink-2);
       cursor: pointer;
-      backdrop-filter: blur(8px);
-      transition: all 0.14s;
+      transition: border-color 0.14s, color 0.14s, background 0.14s;
     }
 
     .match-chip:hover {
-      border-color: var(--accent);
+      border-color: var(--ink);
       color: var(--ink);
     }
 
@@ -599,22 +543,19 @@
 
     .hero-scroll-cue {
       display: inline-flex;
-      flex-direction: column;
       align-items: center;
-      gap: 5px;
+      gap: 6px;
       margin-top: 6px;
       text-decoration: none;
-      font-family: var(--mono);
-      font-size: 11px;
+      font-family: var(--sans);
+      font-size: 12.5px;
       font-weight: 500;
-      letter-spacing: 0.04em;
       color: var(--ink-2);
-      transition: color 0.15s, transform 0.15s;
+      transition: color 0.15s;
     }
 
     .hero-scroll-cue:hover {
-      color: var(--accent);
-      transform: translateY(2px);
+      color: var(--ink);
     }
 
     .piece-svg {
@@ -677,103 +618,62 @@
     .wrap {
       max-width: 880px;
       margin: 0 auto;
-      padding: 40px 24px 96px;
+      padding: 48px 24px 88px;
     }
 
-    /* Masthead */
-    header.masthead {
-      border-top: 2px solid var(--rule-strong);
-      padding-top: 18px;
-    }
-
-    .kicker {
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.07em;
-      color: var(--ink-3);
-      margin: 0 0 10px;
-    }
-
-    header.masthead h1 {
-      font-family: var(--serif);
-      font-size: clamp(26px, 3.5vw, 33px);
-      font-weight: 500;
-      line-height: 1.15;
-      letter-spacing: -0.02em;
-      margin: 0 0 14px;
-      color: var(--ink);
-    }
-
-    .standfirst {
-      font-size: 16.5px;
-      line-height: 1.55;
-      color: var(--ink-2);
-      max-width: 66ch;
-      margin: 0;
-    }
-
-    .standfirst strong {
-      color: var(--ink);
-      font-weight: 600;
-    }
-
-    .jump-nav {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 18px;
-      margin-top: 18px;
-      padding-top: 12px;
-      border-top: 1px solid var(--rule);
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--ink-3);
-    }
-
-    .jump-nav a {
-      color: var(--ink-2);
-      text-decoration: none;
-      transition: color 0.12s;
-    }
-
-    .jump-nav a:hover {
-      color: var(--accent);
-    }
-
-    /* Editorial bands — one focal point per band */
+    /* Sections */
     section.band {
-      margin-top: 76px;
-      padding-top: 26px;
+      margin-top: 64px;
+      padding-top: 24px;
       border-top: 1px solid var(--rule);
     }
 
     section.band.band-lead {
-      margin-top: 30px;
+      margin-top: 0;
       padding-top: 0;
       border-top: none;
     }
 
     .band-head {
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
 
-    .band-head h2 {
-      font-family: var(--serif);
-      font-size: clamp(21px, 3vw, 25px);
-      font-weight: 500;
-      line-height: 1.24;
-      letter-spacing: -0.015em;
-      margin: 0 0 8px;
+    .band-head-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 16px;
+      margin-bottom: 14px;
+    }
+
+    .band-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--ink-3);
+    }
+
+    .band-head h2,
+    .band-head-row h2 {
+      font-family: var(--sans);
+      font-size: clamp(19px, 2.4vw, 22px);
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
       color: var(--ink);
+    }
+
+    .band-head-row h2 {
+      margin: 0;
     }
 
     .band-head p {
       margin: 0;
-      font-size: 14.5px;
-      line-height: 1.55;
+      font-size: 13.5px;
+      line-height: 1.5;
       color: var(--ink-2);
-      max-width: 66ch;
+      max-width: 64ch;
     }
 
     /* Band 1: Unified Anchored Graphic Leaderboard */
@@ -1593,52 +1493,43 @@
   </style>
 </head>
 <body>
-  <!-- FLOATING TOP BAR -->
   <nav class="topbar" id="topbar" aria-label="Primary navigation">
     <a class="brand-lockup" href="#top">
       <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M7 19h10M8 19l1-5.5L7 12l1.5-4.5L11 6l1-2 2.5 1.5L17 9l-2 2.5L16 19"/>
+        <svg viewBox="0 0 32 32" width="14" height="14" fill="currentColor">
+          <path d="M16 5.5a3.8 3.8 0 0 0-2.2 6.86C12.1 13.45 10.9 15.3 10.9 17.4c0 1.48.68 2.82 1.76 3.7-2.2.8-5.16 3.4-5.16 6.9h17c0-3.5-2.96-6.1-5.16-6.9 1.08-.88 1.76-2.22 1.76-3.7 0-2.1-1.2-3.95-2.9-5.04A3.8 3.8 0 0 0 16 5.5z"/>
         </svg>
       </span>
       <span>FischerBench</span>
     </a>
     <div class="topbar-links">
-      <a href="#rankings" class="keep-sm">Rankings</a>
+      <a href="#rankings" class="keep-sm">Leaderboard</a>
       <a href="#opening-gap">#518 Gap</a>
-      <a href="#factorial">Harness</a>
-      <a href="#cost-frontier">Cost</a>
+      <a href="#thinking-lift">Charts</a>
       <a href="#replay">Replay</a>
-      <a href="#methodology">Data</a>
+      <a href="#methodology">Notes</a>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Toggle color theme">Dark</button>
     </div>
   </nav>
 
-  <!-- FULL-VIEWPORT ATMOSPHERIC HERO WITH LIVE CHESS960 MATCH -->
   <section class="hero" id="top">
     <div class="hero-backdrop" aria-hidden="true">
       <svg class="hero-grid-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="horizonFade" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="currentColor" stop-opacity="0"/>
-            <stop offset="18%" stop-color="currentColor" stop-opacity="0.75"/>
-            <stop offset="88%" stop-color="currentColor" stop-opacity="0.28"/>
+            <stop offset="18%" stop-color="currentColor" stop-opacity="0.7"/>
+            <stop offset="88%" stop-color="currentColor" stop-opacity="0.24"/>
             <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
           </linearGradient>
-          <filter id="paperGrain">
-            <feTurbulence type="fractalNoise" baseFrequency="0.75" numOctaves="2" stitchTiles="stitch"/>
-            <feColorMatrix type="saturate" values="0"/>
-          </filter>
         </defs>
-        <!-- Subtle sunlit architectural horizon & receding chess-plane perspective grid -->
         <g style="color: var(--hero-grid);" stroke="url(#horizonFade)" fill="none">
-          <line x1="0" y1="450" x2="1440" y2="450" stroke-width="1" opacity="0.55"/>
-          <line x1="0" y1="482" x2="1440" y2="482" stroke-width="1" opacity="0.48"/>
-          <line x1="0" y1="528" x2="1440" y2="528" stroke-width="1" opacity="0.42"/>
-          <line x1="0" y1="592" x2="1440" y2="592" stroke-width="1" opacity="0.34"/>
-          <line x1="0" y1="680" x2="1440" y2="680" stroke-width="1" opacity="0.26"/>
-          <line x1="0" y1="796" x2="1440" y2="796" stroke-width="1" opacity="0.18"/>
-          <!-- Perspective rays vanishing to center horizon -->
+          <line x1="0" y1="450" x2="1440" y2="450" stroke-width="1" opacity="0.5"/>
+          <line x1="0" y1="482" x2="1440" y2="482" stroke-width="1" opacity="0.44"/>
+          <line x1="0" y1="528" x2="1440" y2="528" stroke-width="1" opacity="0.38"/>
+          <line x1="0" y1="592" x2="1440" y2="592" stroke-width="1" opacity="0.3"/>
+          <line x1="0" y1="680" x2="1440" y2="680" stroke-width="1" opacity="0.22"/>
+          <line x1="0" y1="796" x2="1440" y2="796" stroke-width="1" opacity="0.16"/>
           <line x1="720" y1="450" x2="-220" y2="900" stroke-width="1"/>
           <line x1="720" y1="450" x2="40" y2="900" stroke-width="1"/>
           <line x1="720" y1="450" x2="260" y2="900" stroke-width="1"/>
@@ -1650,17 +1541,13 @@
           <line x1="720" y1="450" x2="1180" y2="900" stroke-width="1"/>
           <line x1="720" y1="450" x2="1400" y2="900" stroke-width="1"/>
           <line x1="720" y1="450" x2="1660" y2="900" stroke-width="1"/>
-          <!-- Faint sky structural verticals inspired by atmospheric editorial framing -->
-          <line x1="420" y1="0" x2="365" y2="450" stroke-width="1" opacity="0.18"/>
-          <line x1="1020" y1="0" x2="1075" y2="450" stroke-width="1" opacity="0.18"/>
         </g>
-        <rect width="1440" height="900" filter="url(#paperGrain)" opacity="0.032"/>
       </svg>
     </div>
 
     <div class="hero-header">
       <h1 class="hero-title">FischerBench</h1>
-      <p class="hero-subtitle">Can LLMs play chess without opening books? Real Chess960 matches, zero theory.</p>
+      <p class="hero-subtitle">Chess960 benchmark for language models</p>
     </div>
 
     <div class="hero-center">
@@ -1671,15 +1558,13 @@
         <span class="reticle-corner br" aria-hidden="true"></span>
 
         <div class="reticle-tag" id="hero-reticle-tag">
-          <span class="live-dot" id="hero-live-dot"></span>
-          <span id="hero-tag-text">LIVE REPLAY · LOADING</span>
+          <span id="hero-tag-text">POS #194 · 0/0</span>
         </div>
 
         <div class="hero-card">
           <div class="hero-player" id="hero-black-bar"></div>
           <div class="hero-board-wrap">
-            <div class="hero-board" id="hero-board" aria-label="Live Chess960 game replay"></div>
-            <div class="hero-start-banner" id="hero-start-banner" style="opacity:0;"></div>
+            <div class="hero-board" id="hero-board" aria-label="Chess960 game replay"></div>
           </div>
           <div class="hero-player" id="hero-white-bar"></div>
         </div>
@@ -1687,45 +1572,30 @@
 
       <div class="hero-controls">
         <div class="hero-btn-group">
-          <button class="hero-btn primary" id="hero-play-btn" type="button">❚❚ Pause</button>
-          <button class="hero-btn" id="hero-prev-btn" type="button" title="Previous ply" aria-label="Previous move">‹</button>
-          <button class="hero-btn" id="hero-next-btn" type="button" title="Next ply" aria-label="Next move">›</button>
-          <button class="hero-btn" id="hero-skip-btn" type="button" title="Next featured match">Next match ↻</button>
+          <button class="hero-btn primary" id="hero-play-btn" type="button">Pause</button>
+          <button class="hero-btn" id="hero-prev-btn" type="button" aria-label="Previous move">‹</button>
+          <button class="hero-btn" id="hero-next-btn" type="button" aria-label="Next move">›</button>
+          <button class="hero-btn" id="hero-skip-btn" type="button">Next game</button>
         </div>
-        <span class="hero-move-readout" id="hero-move-readout">Shuffled start</span>
-        <button class="hero-btn" id="hero-inspect-btn" type="button" title="Open full move & token trace below">Trace ↓</button>
+        <span class="hero-move-readout" id="hero-move-readout"></span>
+        <button class="hero-btn" id="hero-inspect-btn" type="button">Inspect ↓</button>
       </div>
 
-      <div class="hero-match-pills" id="hero-match-pills" aria-label="Featured LLM matches"></div>
+      <div class="hero-match-pills" id="hero-match-pills" aria-label="Featured games"></div>
     </div>
 
-    <a class="hero-scroll-cue" href="#results" id="hero-scroll-cue">
-      <span id="hero-scroll-text">Explore full rankings &amp; verified games</span>
+    <a class="hero-scroll-cue" href="#rankings" id="hero-scroll-cue">
+      <span>Leaderboard</span>
       <span aria-hidden="true">↓</span>
     </a>
   </section>
 
   <div class="wrap" id="results">
-    <!-- RESULTS MASTHEAD -->
-    <header class="masthead">
-      <p class="kicker" id="hero-kicker">FISCHER RANDOM AGENT BENCHMARK · LOADING DATASET</p>
-      <h1>Benchmark Results &amp; Empirical Findings</h1>
-      <p class="standfirst" id="hero-standfirst">
-        In Chess960, shuffled starting back ranks neutralize memorized opening books, forcing models to reason from move one.
-      </p>
-      <nav class="jump-nav" aria-label="Page sections">
-        <a href="#rankings">Rankings ↓</a>
-        <a href="#opening-gap">#518 vs 960 ↓</a>
-        <a href="#factorial">Harness Study ↓</a>
-        <a href="#thinking-lift">Thinking Lift ↓</a>
-        <a href="#cost-frontier">Cost Frontier ↓</a>
-        <a href="#replay">Deep Replay ↓</a>
-        <a href="#methodology">Methodology &amp; Data ↓</a>
-      </nav>
-    </header>
-
-    <!-- BAND 1: UNIFIED ANCHORED GRAPHIC LEADERBOARD -->
     <section class="band band-lead" id="rankings">
+      <div class="band-head-row">
+        <h2>Leaderboard</h2>
+        <span class="band-meta" id="lb-meta"></span>
+      </div>
       <div class="table-wrap">
         <table class="lb" id="models-table">
           <thead>
@@ -1744,118 +1614,83 @@
       </div>
       <div class="unrated-note" id="unrated-note"></div>
       <div class="table-caption">
-        <span>Click any model row to expand opponent splits, castling accuracy, and forfeit-excluded Elo.</span>
-        <span>95% full-Hessian CI (incl. anchor SE) · Relative Chess960 scale (#518 excluded)</span>
+        <span>Click a row for opponent splits.</span>
+        <span>95% CI · Relative Chess960 scale (#518 excluded)</span>
       </div>
     </section>
 
-    <!-- BAND 2: #518 STANDARD CHESS VS CHESS960 OPENING-BOOK GAP -->
     <section class="band" id="opening-gap">
       <div class="band-head">
-        <p class="kicker" id="opening-gap-kicker">Opening-Book Control · #518 Standard Chess vs. Chess960 · Stockfish Depth-14 Audit</p>
-        <h2 id="opening-gap-headline">Every tested model plays standard-chess openings 2×–10× closer to engine theory than Chess960</h2>
-        <p id="opening-gap-lead">
-          Each model played paired games from Standard Chess (<code>#518</code>) and shuffled Chess960 starts against fixed-node Fairy-Stockfish anchors under identical Protocol v3 prompts. Splitting Stockfish depth-14 move error into opening plies (1–16) vs. middlegame/endgame (17+) isolates opening-book memorization directly.
-        </p>
+        <h2>Standard Chess (#518) vs. Chess960</h2>
+        <p id="opening-gap-lead">Opening move error (plies 1–16) vs. middlegame (17+), Stockfish depth 14.</p>
       </div>
       <div class="table-wrap" id="opening-gap-table-host"></div>
-      <p class="viz-footnote" id="opening-gap-note">
-        Standard Chess (#518) games are excluded from Chess960 Elo ratings and analyzed solely as an opening-book memorization control.
-      </p>
+      <p class="viz-footnote" id="opening-gap-note"></p>
     </section>
 
-    <!-- BAND 3: PRE-REGISTERED WITHIN-MODEL FACTORIAL HARNESS STUDY -->
     <section class="band" id="factorial">
       <div class="band-head">
-        <p class="kicker" id="factorial-kicker">Within-Model 3×4 Factorial Study · 72 Paired Games · Stockfish Depth-14 WPL Audit</p>
-        <h2 id="factorial-headline">Removing the 3-tool loop cuts API turns 2.2× without hurting chess strength</h2>
-        <p id="factorial-lead">
-          Four models (Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, GPT-OSS 120B) played the exact same Chess960 positions, colors, and fixed-node anchor (<code>FSF-Elo800-10000n</code>) across three protocols: 3-action tool loop (<code>v2_3tool</code>), bordered-board direct JSON (<code>v3_direct</code>), and direct JSON with a 1–2 sentence scratchpad (<code>v3_direct_cot</code>).
-        </p>
+        <h2>Protocol Comparison</h2>
+        <p>72 paired games across 4 models against FSF-800 comparing 3-tool loop (<code>v2_3tool</code>), single-turn JSON (<code>v3_direct</code>), and JSON with scratchpad (<code>v3_direct_cot</code>).</p>
       </div>
       <div class="table-wrap" id="factorial-table-host"></div>
-      <div id="factorial-contrasts" style="margin-top:16px;"></div>
-      <details class="appendix" style="margin-top:16px;">
-        <summary>Per-model factorial breakdown (4 models × 3 protocols × 6 games)</summary>
+      <details class="appendix" style="margin-top:14px;">
+        <summary>Per-model breakdown</summary>
         <div class="appendix-body" id="factorial-per-model"></div>
       </details>
-      <p class="viz-footnote">
-        Paired 95% CIs from 5,000-draw matched-cell bootstrap and two-sided exact sign tests across n=24 matched (model, position, color) cells per contrast. Win-Probability Loss (WPL) and unclipped median CPL computed with Stockfish 19 (Threads=1, Hash=64, depth=14).
-      </p>
     </section>
 
-    <!-- BAND 3: CONTROLLED THINKING-EFFORT LIFT -->
     <section class="band" id="thinking-lift">
       <div class="band-head">
-        <p class="kicker">Reasoning Effort Comparison (Preliminary)</p>
-        <h2 id="thinking-headline">Elevated reasoning effort trends higher in Chess960 Elo</h2>
-        <p>
-          Six model families (GLM 5.3 Flash, GLM 5.3, Claude Sonnet 5.5, Claude Haiku 5.5, GPT-6 Luna, and open-weight GPT-OSS 120B) were evaluated across reasoning effort settings under Protocol v3. GLM 5.3 Flash (high) leaps +854 Elo to #2 overall at $0.17/game, while GLM 5.3 (high) and GPT-OSS 120B (high) both suffer 50% overthinking forfeits when reasoning exhausts the 32,768-token cap.
-        </p>
+        <h2>Reasoning Effort</h2>
       </div>
       <div class="viz-stage" id="chart-thinking"></div>
-      <p class="viz-footnote">
-        Shared relative Chess960 Elo axis with calibrated engine reference hairlines. Hollow circles mark base/low reasoning; solid vermilion circles mark elevated thinking effort.
-      </p>
+      <p class="viz-footnote">Hollow: base/low effort. Filled: high effort.</p>
     </section>
 
-    <!-- BAND 3: COST VS. CHESS960 ELO PARETO FRONTIER -->
     <section class="band" id="cost-frontier">
       <div class="band-head">
-        <p class="kicker">Cost vs. Strength</p>
-        <h2 id="cost-headline">Estimated API cost vs. relative Chess960 Elo</h2>
-        <p>
-          Estimated public API cost per game (single LLM side, logarithmic scale, using approximate per-token list rates) plotted against relative Chess960 Elo. The vermilion step marks the empirical non-dominated frontier; dashed lines connect same-family effort pairs.
-        </p>
+        <h2>Cost vs. Elo</h2>
       </div>
       <div class="viz-stage" id="chart-cost-elo"></div>
-      <p class="viz-footnote">
-        Costs are approximate estimates from normalized benchmark prompt tokens and public per-token rates; exact billing varies by provider and prompt caching.
-      </p>
+      <p class="viz-footnote">Estimated single-side API cost per game (log scale). Dashed lines connect effort levels.</p>
     </section>
 
-    <!-- BAND 4: SINGLE-STAGE INTERACTIVE REPLAY -->
     <section class="band" id="replay">
       <div class="band-head">
-        <p class="kicker">Protocol v3 Games in Action</p>
-        <h2>Inspect Chess960 moves, castling, and model traces</h2>
-        <p>
-          In Protocol v3, every ply receives a bordered 2D Unicode board, Shredder-FEN, move history, and the legal Chess960 UCI move list in one turn, with native multi-turn retry feedback if an illegal move occurs. Step through with ← / → keys or jump along the timeline.
-        </p>
+        <h2>Game Replay</h2>
       </div>
 
       <div class="preset-bar">
         <div class="preset-pills" id="preset-pills"></div>
-        <select class="game-picker" id="game-picker" aria-label="Browse all recorded games"></select>
+        <select class="game-picker" id="game-picker" aria-label="Select game"></select>
       </div>
 
       <div class="replay-stage" id="replay-stage"></div>
     </section>
 
-    <!-- BAND 5: METHODOLOGY, APPENDICES & COLOPHON -->
     <section class="band" id="methodology">
       <div class="band-head">
-        <p class="kicker">Methodology &amp; Reproducibility</p>
-        <h2>How the benchmark is scored and verified</h2>
+        <h2>Notes &amp; Data</h2>
       </div>
 
       <div class="method-grid">
         <div class="method-col">
-          <h3>Protocol v3 &amp; Fixed-Node Anchors</h3>
+          <h3>Protocol</h3>
           <p id="method-protocol">
-            Each ply receives a bordered 2D Unicode board, Shredder-FEN, move history, and legal Chess960 UCI moves in a single turn (up to 3 invalid actions before forfeit, 100-move cap). Castling uses strict Chess960 UCI notation (king captures its own rook, e.g. <code>e1h1</code>). Engine anchors run deterministically with <code>Threads=1, Hash=64, nodes=10,000</code>.
+            Single-turn move selection from a 2D board, Shredder-FEN, move history, and legal Chess960 UCI moves (king-captures-rook castling, 3 retries before forfeit, 100-move cap). Fixed-node engine anchors run at <code>nodes=10,000</code>.
           </p>
         </div>
         <div class="method-col">
-          <h3>Relative Chess960 Elo (Davidson-BT)</h3>
+          <h3>Rating</h3>
           <p id="method-elo">
-            Ratings are fitted via joint Davidson-Bradley-Terry MLE (modeling draws and White color advantage) over Chess960 games only (<code>#518</code> excluded), pinned to <code>Stockfish-Elo1320-10000n = 1320</code> as an internal relative scale. 95% CIs invert the full Hessian and propagate anchor calibration uncertainty from 560 fixed-node engine games across 20 Chess960 starts.
+            Joint Davidson-Bradley-Terry MLE over Chess960 games (<code>#518</code> excluded), anchored to <code>Stockfish-Elo1320-10000n = 1320</code> with 95% full-Hessian CIs propagating 560 calibration games.
           </p>
         </div>
       </div>
 
       <details class="appendix">
-        <summary id="summary-anchors">Calibrated Fixed-Node Engine Anchor Ladder (560 calibration games)</summary>
+        <summary id="summary-anchors">Engine Anchors</summary>
         <div class="appendix-body">
           <table class="mini-table" id="anchors-table">
             <thead>
@@ -1874,21 +1709,21 @@
       </details>
 
       <details class="appendix">
-        <summary id="summary-v2-archive">Legacy Protocol v2 Archive (3-Action Tool Loop · 134 games)</summary>
+        <summary id="summary-v2-archive">Protocol v2 Archive</summary>
         <div class="appendix-body" id="v2-archive-body"></div>
       </details>
 
       <details class="appendix">
-        <summary id="summary-positions">Played Scharnagl Positions &amp; 41-Position Suite</summary>
+        <summary id="summary-positions">Positions</summary>
         <div class="appendix-body" id="positions-body"></div>
       </details>
 
       <footer class="colophon">
         <div>
-          Dataset:
+          Data:
           <a href="data.json" target="_blank" rel="noopener">data.json</a> ·
           <a href="dataset/games_v3.jsonl" target="_blank" rel="noopener">games_v3.jsonl</a> ·
-          <a href="dataset/games.jsonl" target="_blank" rel="noopener">games.jsonl (v2)</a> ·
+          <a href="dataset/games.jsonl" target="_blank" rel="noopener">games.jsonl</a> ·
           <a href="dataset/opening_gap.json" target="_blank" rel="noopener">opening_gap.json</a> ·
           <a href="dataset/factorial_summary.json" target="_blank" rel="noopener">factorial_summary.json</a> ·
           <a href="dataset/anchors_10000n.json" target="_blank" rel="noopener">anchors_10000n.json</a> ·
@@ -1965,7 +1800,7 @@
       if (s.includes("mistral")) return { id: "mistral", label: "Mistral", color: "#F97316" };
       if (s.includes("gemini")) return { id: "google", label: "Google", color: "#4285F4" };
       if (s.includes("amazon") || s.includes("ergo")) return { id: "amazon", label: "Amazon", color: "#F59E0B" };
-      return { id: "other", label: "Model", color: "#6366F1" };
+      return { id: "other", label: "Model", color: "#4B5563" };
     }
 
     function createProviderSvg(providerId, size = 16) {
@@ -2267,36 +2102,10 @@
       return r.games > 0 ? ((r.wins + 0.5 * r.draws) / r.games) * 100 : 0;
     }
 
-    function renderMasthead(p) {
-      const rated = (p.models || []).filter((m) => m.elo != null).sort((a, b) => b.elo - a.elo);
-      const leader = rated[0];
-      const kicker = document.getElementById("hero-kicker");
-      const calCount = (p.calibration_10kn && p.calibration_10kn.total_games) || 560;
-      const facCount = (p.factorial && p.factorial.total_games) || 0;
-      const games = p.games || [];
-      const forfeits = games.filter((e) => e.game && e.game.forfeited_by != null).length;
-      const compPct = games.length ? Math.round(((games.length - forfeits) / games.length) * 100) : 100;
-      kicker.textContent = `PROTOCOL V${p.schema_version || 3} · ${p.total_games} GAMES · ${facCount} FACTORIAL GAMES · ${calCount} FIXED-NODE CALIBRATION GAMES`;
-
-      const standfirst = document.getElementById("hero-standfirst");
-      standfirst.innerHTML = "";
-      if (leader) {
-        const info = formatModel(leader.name, "llm");
-        const forfeitPhrase = forfeits === 0
-          ? "100% completion, 0 forfeits"
-          : `${compPct}% completion, ${forfeits} forfeits`;
-        standfirst.append(
-          "In Chess960, shuffled starting back ranks neutralize memorized opening books, forcing models to reason from move one under strict king-captures-rook castling rules. Across ",
-          el("strong", {}, `${p.total_games} Protocol v3 games`),
-          ` (${forfeitPhrase}, fixed-node 10k anchors), `,
-          el("strong", {}, info.full),
-          " leads at ",
-          el("strong", {}, `${Math.round(leader.elo)} Elo`),
-          ` (95% CI [${Math.round(leader.elo_ci_low)}, ${Math.round(leader.elo_ci_high)}]) at `,
-          el("strong", {}, `${fmtUsd(leader.avg_cost_usd_per_game, 2)}/game`),
-          "."
-        );
-      }
+    function renderLeaderboardMeta(p) {
+      const meta = document.getElementById("lb-meta");
+      if (!meta) return;
+      meta.textContent = `${p.total_games} games · ${(p.models || []).length} models`;
     }
 
     function renderOpeningGap(p) {
@@ -2309,14 +2118,7 @@
       section.style.display = "";
       const agg = og.aggregate || {};
       const nModels = (og.models || []).length;
-      const worseCnt = agg.opening_cpl_worse_in_960_count;
       const signP = agg.opening_cpl_sign_test_p;
-      document.getElementById("opening-gap-kicker").textContent =
-        `Opening-Book Control · ${og.total_518_games} Standard (#518) vs. Chess960 Games · Stockfish Depth-${og.wpl_depth || 14} Audit`;
-      if (worseCnt != null && signP != null) {
-        document.getElementById("opening-gap-headline").textContent =
-          `${worseCnt} of ${nModels} models show sharper openings in Standard Chess than Chess960 (sign p = ${signP.toFixed(3)})`;
-      }
 
       const host = document.getElementById("opening-gap-table-host");
       host.innerHTML = "";
@@ -2356,12 +2158,13 @@
         el("tbody", {}, rows),
       ]));
 
-      if (agg.mean_opening_median_cpl_518 != null && agg.mean_opening_median_cpl_960 != null) {
+      const noteEl = document.getElementById("opening-gap-note");
+      if (noteEl && agg.mean_opening_median_cpl_518 != null && agg.mean_opening_median_cpl_960 != null) {
         const midPart = agg.mean_mid_median_cpl_518 != null && agg.mean_mid_median_cpl_960 != null
-          ? ` Once out of book (plies 17+), aggregate middlegame median CPL is identical (${agg.mean_mid_median_cpl_518.toFixed(1)} vs ${agg.mean_mid_median_cpl_960.toFixed(1)} cp).`
+          ? ` Middlegame: ${agg.mean_mid_median_cpl_518.toFixed(1)} vs ${agg.mean_mid_median_cpl_960.toFixed(1)} cp.`
           : "";
-        document.getElementById("opening-gap-note").textContent =
-          `Across ${nModels} paired models, aggregate opening median CPL (plies 1–16) jumps from ${agg.mean_opening_median_cpl_518.toFixed(1)} cp on Standard Chess (#518) to ${agg.mean_opening_median_cpl_960.toFixed(1)} cp on Chess960 (exact two-sided sign test p = ${signP != null ? signP.toFixed(4) : "—"}).${midPart} #518 control games are excluded from Chess960 Elo ratings.`;
+        noteEl.textContent =
+          `Mean opening CPL across ${nModels} models: ${agg.mean_opening_median_cpl_518.toFixed(1)} (#518) vs ${agg.mean_opening_median_cpl_960.toFixed(1)} cp (960), sign p = ${signP != null ? signP.toFixed(4) : "—"}.${midPart}`;
       }
     }
 
@@ -2373,13 +2176,11 @@
         return;
       }
       section.style.display = "";
-      document.getElementById("factorial-kicker").textContent =
-        `Within-Model 3×${(fac.models || []).length} Factorial Study · ${fac.total_games} Paired Games · Stockfish Depth-${fac.wpl_depth || 14} WPL Audit`;
 
       const protoLabels = {
-        v2_3tool: { name: "v2_3tool", desc: "Unbordered board · 3-tool loop" },
-        v3_direct: { name: "v3_direct", desc: "Bordered board + legal moves · 1-turn JSON" },
-        v3_direct_cot: { name: "v3_direct_cot", desc: "v3_direct + 1–2 sentence plan field" },
+        v2_3tool: { name: "v2_3tool", desc: "3-tool loop" },
+        v3_direct: { name: "v3_direct", desc: "1-turn JSON" },
+        v3_direct_cot: { name: "v3_direct_cot", desc: "1-turn JSON + plan" },
       };
 
       const host = document.getElementById("factorial-table-host");
@@ -2419,22 +2220,6 @@
         })),
       ]);
       host.appendChild(tbl);
-
-      const cHost = document.getElementById("factorial-contrasts");
-      cHost.innerHTML = "";
-      const c1 = fac.paired_contrasts && fac.paired_contrasts.v3_direct_vs_v2_3tool;
-      const c2 = fac.paired_contrasts && fac.paired_contrasts.v3_direct_cot_vs_v3_direct;
-      if (c1 && c2) {
-        const lines = [
-          `v3_direct vs v2_3tool (n=${c1.paired_cells} paired games): turns/ply ${c1.turns_per_ply.mean_diff.toFixed(2)} (95% CI [${c1.turns_per_ply.ci95_low.toFixed(2)}, ${c1.turns_per_ply.ci95_high.toFixed(2)}], sign p < 10⁻⁶, 24/24 faster) · score ${(c1.score.mean_diff * 100).toFixed(1)} pp (p = ${c1.score.sign_test_p.toFixed(2)}) · WPL ${c1.mean_wpl.mean_diff >= 0 ? "+" : ""}${c1.mean_wpl.mean_diff.toFixed(4)} (p = ${c1.mean_wpl.sign_test_p.toFixed(2)}).`,
-          `v3_direct_cot vs v3_direct (n=${c2.paired_cells} paired games): score +${(c2.score.mean_diff * 100).toFixed(1)} pp (95% CI [${(c2.score.ci95_low * 100).toFixed(1)}, ${(c2.score.ci95_high * 100).toFixed(1)}], p = ${c2.score.sign_test_p.toFixed(2)}) · WPL ${c2.mean_wpl.mean_diff.toFixed(4)} (p = ${c2.mean_wpl.sign_test_p.toFixed(2)}) · explicit JSON plan adds 9 recoverable parse failures on Sonnet 5.5 vs 0 in v3_direct.`,
-        ];
-        for (const line of lines) {
-          cHost.appendChild(el("div", {
-            style: "font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.6;margin-bottom:4px;",
-          }, line));
-        }
-      }
 
       const pmHost = document.getElementById("factorial-per-model");
       pmHost.innerHTML = "";
@@ -2713,14 +2498,7 @@
         return;
       }
 
-      const deltas = pairs.map((pr) => Math.round(pr.high.m.elo - pr.low.m.elo));
       const fmtDelta = (d) => (d >= 0 ? `+${d}` : `−${Math.abs(d)}`);
-      const minD = Math.min(...deltas);
-      const maxD = Math.max(...deltas);
-      document.getElementById("thinking-headline").textContent =
-        pairs.length > 1
-          ? `Higher reasoning effort shifts Chess960 Elo by ${fmtDelta(minD)} to ${fmtDelta(maxD)} (preliminary)`
-          : `Higher reasoning effort shifts Chess960 Elo by ${fmtDelta(maxD)} (preliminary)`;
 
       const W = 832;
       const padL = 148;
@@ -3300,8 +3078,6 @@
       const blackBar = document.getElementById("hero-black-bar");
       const whiteBar = document.getElementById("hero-white-bar");
       const tagText = document.getElementById("hero-tag-text");
-      const liveDot = document.getElementById("hero-live-dot");
-      const startBanner = document.getElementById("hero-start-banner");
       const moveReadout = document.getElementById("hero-move-readout");
       const playBtn = document.getElementById("hero-play-btn");
       if (!boardHost || !state.heroMatches.length) return;
@@ -3319,7 +3095,7 @@
       const hi = activePly ? uciSquares(activePly.uci) : new Set();
       const destSq = activePly && activePly.uci && activePly.uci.length >= 4 ? activePly.uci.slice(2, 4) : "";
       const board = parseFenBoard(fen);
-      const backRank = (g.start_fen.split(" ")[0].split("/")[7] || "").toUpperCase().split("").join(" ");
+      const backRank = (g.start_fen.split(" ")[0].split("/")[7] || "").toUpperCase();
 
       const atEnd = state.heroPly >= totalPlies;
       const whiteToMove = !atEnd && state.heroPly % 2 === 0;
@@ -3350,49 +3126,28 @@
       }
 
       const resStr = g.winner === "white" ? "1–0" : g.winner === "black" ? "0–1" : "½–½";
-      const reasonLabel = (g.reason || "").replace(/_/g, " ").toUpperCase();
+      const reasonClean = (g.reason || "").replace(/_/g, " ");
 
       if (tagText) {
-        if (atEnd) {
-          tagText.textContent = `${reasonLabel} · POS #${g.position_id} · ${resStr}`;
-        } else {
-          const modeLabel = state.heroPlaying ? "LIVE REPLAY" : "PAUSED";
-          tagText.textContent = `${modeLabel} · POS #${g.position_id} · PLY ${state.heroPly}/${totalPlies}`;
-        }
-      }
-      if (liveDot) {
-        liveDot.className = `live-dot${state.heroPlaying ? "" : " paused"}`;
-      }
-
-      if (startBanner) {
-        if (state.heroPly === 0) {
-          startBanner.textContent = `SHUFFLED #${g.position_id} · ${backRank}`;
-          startBanner.style.opacity = "1";
-        } else if (activePly && activePly.is_castling) {
-          startBanner.textContent = `CHESS960 CASTLING · ${activePly.san} (${activePly.uci})`;
-          startBanner.style.opacity = "1";
-        } else if (atEnd) {
-          startBanner.textContent = `${reasonLabel} · ${resStr}`;
-          startBanner.style.opacity = "1";
-        } else {
-          startBanner.style.opacity = "0";
-        }
+        tagText.textContent = atEnd
+          ? `#${g.position_id} · ${reasonClean.toUpperCase()} ${resStr}`
+          : `#${g.position_id} · ${state.heroPly}/${totalPlies}`;
       }
 
       if (moveReadout) {
         if (!activePly) {
-          moveReadout.textContent = `Shuffled start · #${g.position_id}`;
+          moveReadout.textContent = `#${g.position_id} · ${backRank}`;
         } else {
           const moveNo = Math.floor((state.heroPly - 1) / 2) + 1;
           const dot = activePly.side === "white" ? "." : "…";
           moveReadout.textContent = atEnd
             ? `${moveNo}${dot} ${activePly.san} · ${resStr}`
-            : `Move ${moveNo}${dot} ${activePly.san}${activePly.is_castling ? " (960)" : ""}`;
+            : `${moveNo}${dot} ${activePly.san}${activePly.is_castling ? " (960)" : ""}`;
         }
       }
 
       if (playBtn) {
-        playBtn.textContent = state.heroPlaying ? "❚❚ Pause" : "▶ Play";
+        playBtn.textContent = state.heroPlaying ? "Pause" : "Play";
       }
     }
 
@@ -3764,15 +3519,8 @@
         tracePanel.appendChild(lines);
       } else {
         tracePanel.appendChild(el("div", { class: "trace-header" }, [
-          el("span", {}, `Starting Position #${g.position_id} · ${backRank}`),
+          el("span", {}, `Position #${g.position_id} · ${backRank}`),
           el("span", { class: "muted" }, "Ply 0"),
-        ]));
-        tracePanel.appendChild(el("div", { class: "trace-lines" }, [
-          el("div", { class: "trace-line" }, [
-            el("span", { class: "trace-idx" }, "00"),
-            el("span", { class: "trace-call" }, "Shuffled Fischer Random start — step forward to inspect 3-action tool calls"),
-            el("span", { class: "trace-meta" }, ""),
-          ]),
         ]));
       }
 
@@ -3812,14 +3560,13 @@
       const n = games.length || 1;
       const protoP = document.getElementById("method-protocol");
       protoP.innerHTML =
-        `Each ply receives a bordered 2D Unicode board, Shredder-FEN, move history, and legal Chess960 UCI moves in a single turn (up to 3 invalid actions before forfeit, 100-move cap). Castling uses strict Chess960 UCI notation (king captures its own rook, e.g. <code>e1h1</code>). Across ${games.length} verified Protocol v3 games: ${mates} checkmates (${Math.round(mates * 100 / n)}%), ${draws} draws (${Math.round(draws * 100 / n)}%), and ${forfeits} forfeits (${Math.round(forfeits * 100 / n)}%).`;
+        `Single-turn move selection from a 2D board, Shredder-FEN, move history, and legal Chess960 UCI moves (king-captures-rook castling, 3 retries before forfeit, 100-move cap). ${games.length} games: ${mates} checkmates, ${draws} draws, ${forfeits} forfeits.`;
 
-      // Anchors disclosure table (full 560-game fixed-node 10k ladder merged with arena counts)
       const arenaByName = new Map((p.anchors || []).map((a) => [a.name, a]));
       const calReport = p.calibration_10kn || p.calibration_100ms;
       const calAnchors = calReport ? calReport.anchors.slice().sort((a, b) => b.elo - a.elo) : [];
       document.getElementById("summary-anchors").textContent =
-        `Calibrated Fixed-Node Engine Anchor Ladder (${calAnchors.length} rungs · ${calReport ? calReport.total_games : 560} calibration games)`;
+        `Engine Anchors (${calAnchors.length} · ${calReport ? calReport.total_games : 560} calibration games)`;
       const aTbody = document.querySelector("#anchors-table tbody");
       aTbody.innerHTML = "";
       for (const ca of calAnchors) {
@@ -3842,7 +3589,7 @@
       v2Host.innerHTML = "";
       if (p.v2_archive && p.v2_archive.models) {
         document.getElementById("summary-v2-archive").textContent =
-          `Legacy Protocol v2 Archive (3-Action Tool Loop · ${p.v2_archive.total_games} games · ${p.v2_archive.models.length} models)`;
+          `Protocol v2 Archive (${p.v2_archive.total_games} games · ${p.v2_archive.models.length} models)`;
         const v2Models = p.v2_archive.models.slice().sort((a, b) => (b.elo ?? -9999) - (a.elo ?? -9999));
         v2Host.appendChild(el("table", { class: "mini-table" }, [
           el("thead", {}, el("tr", {}, [
@@ -3881,7 +3628,7 @@
       const played = Array.from(posMap.values()).sort((a, b) => a.id - b.id);
       const suiteTotal = (p.suite_positions || []).length || 41;
       document.getElementById("summary-positions").textContent =
-        `Played Scharnagl Positions (${played.length} active starts · ${suiteTotal}-position stratified suite)`;
+        `Positions (${played.length} played / ${suiteTotal} suite)`;
 
       const posHost = document.getElementById("positions-body");
       posHost.innerHTML = "";
@@ -3939,18 +3686,13 @@
         state.heroPly = prevPly;
       }
 
-      const scrollText = document.getElementById("hero-scroll-text");
-      if (scrollText) {
-        scrollText.textContent = `Explore full rankings & ${payload.total_games} verified games`;
-      }
-
       renderHeroMatchPills(payload);
       renderHeroStage(payload);
       if (state.heroPlaying && state.heroTimer === null) {
         scheduleHeroTick();
       }
 
-      renderMasthead(payload);
+      renderLeaderboardMeta(payload);
       renderLeaderboard(payload);
       renderOpeningGap(payload);
       renderFactorial(payload);
