@@ -17,6 +17,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+DEFAULT_HYGIENE_REGEX = r"127\.0\.0\.1:|localhost:|/Users/|/home/|Bearer [A-Za-z0-9._-]{16,}|sk-[A-Za-z0-9._-]{16,}"
+
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS games (
     game_file VARCHAR(255) PRIMARY KEY,
@@ -130,7 +132,32 @@ def load_game_with_traces(public_path: Path, archive_games_dir: Path, public_tra
     return g, has_thinking
 
 
-def sync(repo_root: Path, archive_dir: Path, commit: bool = True) -> None:
+def verify_dolt_hygiene(dolt_dir: Path, extra_pattern: str = "") -> None:
+    """Fail closed before any remote push if private paths or secrets appear in Dolt tables."""
+    pattern = DEFAULT_HYGIENE_REGEX
+    if extra_pattern.strip():
+        pattern = f"({pattern})|({extra_pattern.strip()})"
+    esc = pattern.replace("'", "''")
+    q = (
+        "SELECT COUNT(*) AS hits FROM turns "
+        f"WHERE thinking REGEXP '{esc}' OR raw_output REGEXP '{esc}' "
+        f"OR move_plan REGEXP '{esc}' OR model REGEXP '{esc}';"
+    )
+    res = run_dolt(dolt_dir, ["sql", "-r", "json", "-q", q])
+    rows = json.loads(res.stdout).get("rows", [])
+    hits = int(rows[0].get("hits", 0)) if rows else 0
+    if hits > 0:
+        raise RuntimeError(f"Hygiene audit failed: {hits} disallowed match(es) found in Dolt turns table; aborting push.")
+
+
+def sync(
+    repo_root: Path,
+    archive_dir: Path,
+    commit: bool = True,
+    push: bool = False,
+    remote: str = "origin",
+    branch: str = "main",
+) -> None:
     public_games_dir = repo_root / "results" / "games_v3"
     public_traces_dir = repo_root / "leaderboard" / "traces"
     archive_games_dir = archive_dir / "games_v3"
@@ -270,6 +297,11 @@ def sync(repo_root: Path, archive_dir: Path, commit: bool = True) -> None:
         f"{n_turns} LLM turns ({n_thinking_turns} with thinking traces)."
     )
 
+    if push:
+        verify_dolt_hygiene(dolt_dir, os.environ.get("CHESS960_HYGIENE_REGEX", ""))
+        run_dolt(dolt_dir, ["push", remote, branch])
+        print(f"Dolt archive hygiene-verified and pushed to {remote}/{branch}.")
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Sync Chess960 games & thinking traces to Dolt archive.")
@@ -279,10 +311,20 @@ def main() -> None:
         help="Private archive root directory (or set CHESS960_ARCHIVE_DIR).",
     )
     parser.add_argument("--no-commit", action="store_true", help="Skip dolt commit after import.")
+    parser.add_argument("--push", action="store_true", help="Run hygiene audit and push to Dolt remote.")
+    parser.add_argument("--remote", default="origin", help="Dolt remote name for --push (default: origin).")
+    parser.add_argument("--branch", default="main", help="Dolt branch name for --push (default: main).")
     args = parser.parse_args()
     if not args.archive_dir:
         raise SystemExit("Pass --archive-dir or set CHESS960_ARCHIVE_DIR")
-    sync(Path.cwd(), Path(os.path.expanduser(args.archive_dir)), commit=not args.no_commit)
+    sync(
+        Path.cwd(),
+        Path(os.path.expanduser(args.archive_dir)),
+        commit=not args.no_commit,
+        push=args.push,
+        remote=args.remote,
+        branch=args.branch,
+    )
 
 
 if __name__ == "__main__":

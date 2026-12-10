@@ -1375,6 +1375,126 @@
       padding-right: 6px;
     }
 
+    /* Live DoltHub Thinking Explorer */
+    .dolt-explorer {
+      margin-top: 22px;
+      padding: 16px 18px;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      background: var(--bg-subtle);
+    }
+    .dolt-explorer-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px 14px;
+      margin-bottom: 10px;
+    }
+    .dolt-explorer-head h3 {
+      margin: 0;
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 400;
+      color: var(--ink);
+    }
+    .dolt-explorer-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+    }
+    .dolt-explorer-meta a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    .dolt-explorer-meta a:hover { text-decoration: underline; }
+    .dolt-search-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .dolt-search-input {
+      flex: 1 1 240px;
+      min-width: 180px;
+      padding: 7px 11px;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .dolt-search-btn {
+      padding: 7px 14px;
+      border: 1px solid var(--ink);
+      border-radius: 4px;
+      background: var(--ink);
+      color: var(--bg);
+      font-family: var(--mono);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .dolt-search-btn:hover { opacity: 0.88; }
+    .dolt-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .dolt-chip {
+      padding: 3px 9px;
+      border: 1px solid var(--rule);
+      border-radius: 999px;
+      background: var(--surface);
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .dolt-chip:hover { color: var(--ink); border-color: var(--ink-3); }
+    .dolt-status {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--ink-3);
+      margin-bottom: 8px;
+    }
+    .dolt-results {
+      display: grid;
+      gap: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    .dolt-hit {
+      text-align: left;
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+      transition: border-color 0.12s ease;
+    }
+    .dolt-hit:hover { border-color: var(--accent); }
+    .dolt-hit-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      margin-bottom: 4px;
+    }
+    .dolt-hit-snippet {
+      font-family: var(--sans);
+      font-size: 12px;
+      line-height: 1.48;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
     .trace-footer {
       margin-top: 10px;
       display: flex;
@@ -1716,6 +1836,30 @@
       </div>
 
       <div class="replay-stage" id="replay-stage"></div>
+
+      <div class="dolt-explorer" id="dolt-explorer">
+        <div class="dolt-explorer-head">
+          <h3>Thinking Trace Explorer</h3>
+          <div class="dolt-explorer-meta">
+            Live SQL via <a href="https://www.dolthub.com/repositories/tommyyzhao/chess960" target="_blank" rel="noopener">DoltHub (tommyyzhao/chess960)</a> · <code>dolt clone tommyyzhao/chess960</code>
+          </div>
+        </div>
+        <form class="dolt-search-row" id="dolt-search-form">
+          <input class="dolt-search-input" id="dolt-search-input" type="search" placeholder="Search thinking traces (e.g. castle, checkmate, fork, rook, sacrifice)..." aria-label="Search thinking traces" />
+          <button class="dolt-search-btn" type="submit">Query SQL</button>
+        </form>
+        <div class="dolt-chips" id="dolt-chips">
+          <button type="button" class="dolt-chip" data-kind="top">Longest thoughts</button>
+          <button type="button" class="dolt-chip" data-q="castle">Castling</button>
+          <button type="button" class="dolt-chip" data-q="checkmate">Checkmate</button>
+          <button type="button" class="dolt-chip" data-q="sacrifice">Sacrifice</button>
+          <button type="button" class="dolt-chip" data-model="gemini-4-neon">Gemini 4 Neon</button>
+          <button type="button" class="dolt-chip" data-model="claude-fable-5-2">Claude Fable 5.2</button>
+          <button type="button" class="dolt-chip" data-model="muse-">Muse Contributor</button>
+        </div>
+        <div class="dolt-status" id="dolt-status">Click a preset or search to query captured thinking traces live from DoltHub.</div>
+        <div class="dolt-results" id="dolt-results"></div>
+      </div>
     </section>
 
     <section class="band" id="methodology">
@@ -1780,6 +1924,7 @@
         </div>
         <div>
           <a href="https://github.com/tommyyzhao/chess960" target="_blank" rel="noopener">GitHub</a> ·
+          <a href="https://www.dolthub.com/repositories/tommyyzhao/chess960" target="_blank" rel="noopener">DoltHub SQL</a> ·
           Inspired by <a href="https://maxim-saplin.github.io/llm_chess/#leaderboard" target="_blank" rel="noopener">llm_chess</a>
         </div>
       </footer>
@@ -1795,6 +1940,7 @@
 
     const ELO_MIN = -150;
     const ELO_MAX = 1800;
+    const DOLTHUB_API = "https://www.dolthub.com/api/v1alpha1/tommyyzhao/chess960/main";
     const CLEAN_OPENING_PROMPT = 420;
     const OVERHEAD_THRESHOLD = 1000;
     const CLEAN_OPENING_PROMPT_V3 = 1300;
@@ -3480,6 +3626,41 @@
       picker.value = String(state.selectedGameIdx);
     }
 
+    function sqlEscape(str) {
+      return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "''");
+    }
+
+    async function doltQuery(sql) {
+      const url = `${DOLTHUB_API}?q=${encodeURIComponent(sql)}`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`DoltHub HTTP ${resp.status}`);
+      const body = await resp.json();
+      if (body.query_execution_status && body.query_execution_status !== "Success") {
+        throw new Error(body.query_execution_message || body.query_execution_status);
+      }
+      return Array.isArray(body.rows) ? body.rows : [];
+    }
+
+    async function fetchTraceFromDoltHub(fileName) {
+      const sql = `SELECT ply, turn, model, thinking, thinking_kind, reasoning_tokens FROM turns WHERE game_file = '${sqlEscape(fileName)}' AND thinking IS NOT NULL AND thinking != '' ORDER BY ply ASC, turn ASC`;
+      const rows = await doltQuery(sql);
+      if (!rows.length) return null;
+      const byPly = new Map();
+      rows.forEach((r) => {
+        const pnum = Number(r.ply);
+        if (!byPly.has(pnum)) {
+          byPly.set(pnum, { ply: pnum, model: r.model || "", turns: [] });
+        }
+        byPly.get(pnum).turns.push({
+          turn: Number(r.turn || 1),
+          thinking: String(r.thinking || ""),
+          thinking_kind: r.thinking_kind || "summary",
+          reasoning_tokens: Number(r.reasoning_tokens || 0),
+        });
+      });
+      return { file: fileName, plies: Array.from(byPly.values()) };
+    }
+
     function ensureGameTraceLoaded(entry, p) {
       if (!entry || !entry.has_thinking || !entry.file) return null;
       if (state.traceCache.has(entry.file)) return state.traceCache.get(entry.file);
@@ -3488,6 +3669,7 @@
         fetch(`traces/${encodeURIComponent(entry.file)}`)
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null)
+          .then((staticData) => staticData || fetchTraceFromDoltHub(entry.file).catch(() => null))
           .then((data) => {
             state.tracePending.delete(entry.file);
             state.traceCache.set(entry.file, data);
@@ -3498,6 +3680,58 @@
           });
       }
       return null;
+    }
+
+    async function runDoltExplorerQuery({ keyword = "", modelFilter = "" } = {}) {
+      const statusEl = document.getElementById("dolt-status");
+      const resultsEl = document.getElementById("dolt-results");
+      if (!statusEl || !resultsEl) return;
+      const kw = keyword.trim();
+      const mf = modelFilter.trim();
+      const where = ["thinking IS NOT NULL", "thinking != ''"];
+      if (kw) where.push(`LOWER(thinking) LIKE '%${sqlEscape(kw.toLowerCase())}%'`);
+      if (mf) where.push(`LOWER(model) LIKE '%${sqlEscape(mf.toLowerCase())}%'`);
+      const sql = `SELECT game_file, ply, model, opponent, san, thinking_kind, reasoning_tokens, LEFT(thinking, 320) AS snippet FROM turns WHERE ${where.join(" AND ")} ORDER BY reasoning_tokens DESC, LENGTH(thinking) DESC LIMIT 20`;
+      statusEl.textContent = "Querying DoltHub SQL...";
+      resultsEl.innerHTML = "";
+      try {
+        const rows = await doltQuery(sql);
+        if (!rows.length) {
+          statusEl.textContent = "No matching thinking traces found.";
+          return;
+        }
+        statusEl.textContent = `Showing ${rows.length} matching thinking trace${rows.length === 1 ? "" : "s"} from DoltHub — click any card to jump to that move in Game Replay.`;
+        const games = (state.payload && state.payload.games) || [];
+        rows.forEach((r) => {
+          const plyNum = Number(r.ply || 0);
+          const moveNo = Math.floor(plyNum / 2) + 1;
+          const sideDot = plyNum % 2 === 0 ? "." : "...";
+          const rtok = Number(r.reasoning_tokens || 0);
+          const kind = r.thinking_kind || "summary";
+          const btn = el("button", { type: "button", class: "dolt-hit" }, [
+            el("div", { class: "dolt-hit-top" }, [
+              el("span", {}, `${r.model} vs ${r.opponent} · ${moveNo}${sideDot} ${r.san || ""}`),
+              el("span", { style: "color:var(--ink-3)" }, `${kind}${rtok > 0 ? ` · ${rtok} tok` : ""}`),
+            ]),
+            el("div", { class: "dolt-hit-snippet" }, `${String(r.snippet || "").trim()}${String(r.snippet || "").length >= 320 ? "…" : ""}`),
+          ]);
+          btn.addEventListener("click", () => {
+            const idx = games.findIndex((e) => e.file === r.game_file);
+            if (idx >= 0 && state.payload) {
+              state.activePresetId = null;
+              state.selectedGameIdx = idx;
+              state.selectedPly = Math.min(plyNum + 1, games[idx].game.plies.length);
+              renderReplayControls(state.payload);
+              renderReplayStage(state.payload);
+              const replayEl = document.getElementById("replay");
+              if (replayEl) replayEl.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+          });
+          resultsEl.appendChild(btn);
+        });
+      } catch (err) {
+        statusEl.textContent = `DoltHub query unavailable (${err.message}). Static replay traces remain available above.`;
+      }
     }
 
     function lookupStepThinking(traceDoc, plyNum, turnNum) {
@@ -4025,6 +4259,23 @@
       state.selectedPly = entry ? Math.min(1, entry.game.plies.length) : 0;
       renderReplayControls(state.payload);
       renderReplayStage(state.payload);
+    });
+
+    const doltForm = document.getElementById("dolt-search-form");
+    const doltInput = document.getElementById("dolt-search-input");
+    if (doltForm && doltInput) {
+      doltForm.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        runDoltExplorerQuery({ keyword: doltInput.value });
+      });
+    }
+    document.querySelectorAll("#dolt-chips .dolt-chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const q = chip.dataset.q || "";
+        const m = chip.dataset.model || "";
+        if (doltInput) doltInput.value = q;
+        runDoltExplorerQuery({ keyword: q, modelFilter: m });
+      });
     });
 
     window.addEventListener("keydown", (e) => {
