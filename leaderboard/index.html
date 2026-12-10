@@ -3642,7 +3642,7 @@
     }
 
     async function fetchTraceFromDoltHub(fileName) {
-      const sql = `SELECT ply, turn, model, thinking, thinking_kind, reasoning_tokens FROM turns WHERE game_file = '${sqlEscape(fileName)}' AND thinking IS NOT NULL AND thinking != '' ORDER BY ply ASC, turn ASC`;
+      const sql = `SELECT ply, turn, model, thinking, thinking_kind, reasoning_tokens FROM thinking_turns WHERE game_file = '${sqlEscape(fileName)}' ORDER BY ply ASC, turn ASC`;
       const rows = await doltQuery(sql);
       if (!rows.length) return null;
       const byPly = new Map();
@@ -3688,10 +3688,11 @@
       if (!statusEl || !resultsEl) return;
       const kw = keyword.trim();
       const mf = modelFilter.trim();
-      const where = ["thinking IS NOT NULL", "thinking != ''"];
+      const where = [];
       if (kw) where.push(`LOWER(thinking) LIKE '%${sqlEscape(kw.toLowerCase())}%'`);
       if (mf) where.push(`LOWER(model) LIKE '%${sqlEscape(mf.toLowerCase())}%'`);
-      const sql = `SELECT game_file, ply, model, opponent, san, thinking_kind, reasoning_tokens, LEFT(thinking, 320) AS snippet FROM turns WHERE ${where.join(" AND ")} ORDER BY reasoning_tokens DESC, LENGTH(thinking) DESC LIMIT 20`;
+      const whereSql = where.length ? ` WHERE ${where.join(" AND ")}` : "";
+      const sql = `SELECT game_file, ply, model, opponent, san, thinking_kind, reasoning_tokens, LEFT(thinking, 320) AS snippet FROM thinking_turns${whereSql} ORDER BY reasoning_tokens DESC, thinking_len DESC LIMIT 20`;
       statusEl.textContent = "Querying DoltHub SQL...";
       resultsEl.innerHTML = "";
       try {

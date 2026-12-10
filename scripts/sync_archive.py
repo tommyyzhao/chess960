@@ -78,6 +78,25 @@ CREATE TABLE IF NOT EXISTS turns (
     INDEX idx_turns_model_kind (model, thinking_kind),
     INDEX idx_turns_pos_model (position_id, model)
 );
+
+CREATE TABLE IF NOT EXISTS thinking_turns (
+    game_file VARCHAR(255) NOT NULL,
+    ply INT NOT NULL,
+    turn INT NOT NULL,
+    position_id INT NOT NULL,
+    side VARCHAR(16) NOT NULL,
+    model VARCHAR(160) NOT NULL,
+    opponent VARCHAR(160) NOT NULL,
+    san VARCHAR(64),
+    thinking_kind VARCHAR(32) NOT NULL,
+    reasoning_tokens INT NOT NULL DEFAULT 0,
+    thinking_len INT NOT NULL DEFAULT 0,
+    thinking LONGTEXT NOT NULL,
+    PRIMARY KEY (game_file, ply, turn),
+    INDEX idx_tt_model (model),
+    INDEX idx_tt_rtok (reasoning_tokens),
+    INDEX idx_tt_len (thinking_len)
+);
 """
 
 
@@ -174,6 +193,7 @@ def sync(
     with tempfile.TemporaryDirectory() as td:
         games_csv = Path(td) / "games.csv"
         turns_csv = Path(td) / "turns.csv"
+        thinking_csv = Path(td) / "thinking_turns.csv"
 
         game_cols = [
             "game_file", "schema_version", "timestamp_utc", "position_id",
@@ -190,17 +210,27 @@ def sync(
             "latency_ms", "resolved_model", "finish_reason", "move_plan", "raw_output",
             "thinking_kind", "thinking",
         ]
+        thinking_cols = [
+            "game_file", "ply", "turn", "position_id", "side", "model", "opponent",
+            "san", "thinking_kind", "reasoning_tokens", "thinking_len", "thinking",
+        ]
 
         n_games = 0
         n_turns = 0
         n_thinking_games = 0
         n_thinking_turns = 0
 
-        with games_csv.open("w", newline="", encoding="utf-8") as gf, turns_csv.open("w", newline="", encoding="utf-8") as tf:
+        with (
+            games_csv.open("w", newline="", encoding="utf-8") as gf,
+            turns_csv.open("w", newline="", encoding="utf-8") as tf,
+            thinking_csv.open("w", newline="", encoding="utf-8") as thf,
+        ):
             gw = csv.writer(gf)
             tw = csv.writer(tf)
+            thw = csv.writer(thf)
             gw.writerow(game_cols)
             tw.writerow(turn_cols)
+            thw.writerow(thinking_cols)
 
             for p in game_files:
                 g, has_th = load_game_with_traces(p, archive_games_dir, public_traces_dir)
@@ -247,6 +277,20 @@ def sync(
                         th = d.get("thinking") or ""
                         if th.strip():
                             n_thinking_turns += 1
+                            thw.writerow([
+                                p.name,
+                                pl["ply"],
+                                d["turn"],
+                                g["position_id"],
+                                side,
+                                model,
+                                opp,
+                                pl.get("san") or "",
+                                d.get("thinking_kind") or "summary",
+                                d.get("reasoning_tokens", 0),
+                                len(th),
+                                th,
+                            ])
                         n_turns += 1
                         tw.writerow([
                             p.name,
@@ -282,6 +326,10 @@ def sync(
         res_t = run_dolt(dolt_dir, ["table", "import", "-u", "turns", str(turns_csv)], check=False)
         if res_t.returncode != 0:
             raise RuntimeError(f"dolt import turns failed: {res_t.stderr}\n{res_t.stdout}")
+        if n_thinking_turns > 0:
+            res_th = run_dolt(dolt_dir, ["table", "import", "-u", "thinking_turns", str(thinking_csv)], check=False)
+            if res_th.returncode != 0:
+                raise RuntimeError(f"dolt import thinking_turns failed: {res_th.stderr}\n{res_th.stdout}")
 
     if commit:
         diff_res = run_dolt(dolt_dir, ["diff", "--stat"], check=False)

@@ -331,9 +331,9 @@ def main() -> None:
         exp = subprocess.run([args.baml_bin, "run", "leaderboard.export_leaderboard"], cwd=str(repo_root), env=env, capture_output=True, text=True)
         log(f"export_leaderboard rc={exp.returncode}: {(exp.stdout or exp.stderr).strip().splitlines()[-1] if (exp.stdout or exp.stderr) else ''}")
         if args.archive_dir:
-            log("Syncing private Dolt archive...")
+            log("Syncing & pushing Dolt archive...")
             syn = subprocess.run(
-                [sys.executable, str(repo_root / "scripts" / "sync_archive.py"), "--archive-dir", os.path.expanduser(args.archive_dir)],
+                [sys.executable, str(repo_root / "scripts" / "sync_archive.py"), "--archive-dir", os.path.expanduser(args.archive_dir), "--push"],
                 cwd=str(repo_root),
                 capture_output=True,
                 text=True,
