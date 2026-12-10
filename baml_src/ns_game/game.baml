@@ -1530,11 +1530,112 @@ function pgn_result(winner: Winner) -> string {
     }
 }
 
+class GameCheckpoint {
+    schema_version: int,
+    position_id: int,
+    start_fen: string,
+    white_name: string,
+    black_name: string,
+    current_fen: string,
+    turn: Side,
+    ply: int,
+    moves_uci: string[],
+    moves_san: string[],
+    plies: PlyRecord[],
+    white_stats: SideStats,
+    black_stats: SideStats,
+    accumulated_duration_ms: int,
+}
+
+function _parent_dir(path: string) -> string? throws never {
+    let parts = path.split("/");
+    if (parts.length() <= 1) {
+        return null;
+    }
+    let out: string[] = [];
+    let i = 0;
+    while (i < parts.length() - 1) {
+        if let p: string = parts.at(i) {
+            out.push(p);
+        }
+        i += 1;
+    }
+    let joined = out.join("/");
+    if (joined.length() == 0) {
+        null
+    } else {
+        joined
+    }
+}
+
+function _try_load_checkpoint(
+    path: string,
+    schema_version: int,
+    position_id: int,
+    start_fen: string,
+    white_name: string,
+    black_name: string,
+) -> GameCheckpoint? throws never {
+    let exists = baml.fs.exists(path) catch (e) {
+        baml.errors.Io => false,
+    };
+    if (!exists) {
+        return null;
+    }
+    let text = baml.fs.read(path) catch (e) {
+        baml.errors.Io => return null,
+        baml.errors.ParseError => return null,
+    };
+    let decoded = baml.json.decode<GameCheckpoint>(text) catch (e) {
+        baml.json.ParseError => null,
+        baml.json.DecodeError => null,
+    };
+    if let cp: GameCheckpoint = decoded {
+        if (
+            cp.schema_version == schema_version
+                && cp.position_id == position_id
+                && cp.start_fen == start_fen
+                && cp.white_name == white_name
+                && cp.black_name == black_name
+                && cp.ply > 0
+                && cp.ply == cp.plies.length()
+                && cp.moves_uci.length() == cp.ply
+                && cp.moves_san.length() == cp.ply
+        ) {
+            return cp;
+        }
+    }
+    null
+}
+
+function _save_checkpoint(path: string, cp: GameCheckpoint) -> void throws never {
+    if let dir: string = _parent_dir(path) {
+        baml.fs.mkdir(dir, baml.fs.MkdirOptions { recursive: true }) catch (e) {
+            baml.errors.Io => {
+                log.warn(`checkpoint mkdir failed for ${dir}: ${e}`);
+                return;
+            },
+        };
+    }
+    let payload = baml.json.stringify(cp) catch (e) {
+        baml.json.SerializationError => {
+            log.warn(`checkpoint serialize failed for ${path}: ${e}`);
+            return;
+        },
+    };
+    baml.fs.write_atomic(path, payload.to_utf8()) catch (e) {
+        baml.errors.Io => {
+            log.warn(`checkpoint write failed for ${path}: ${e}`);
+        },
+    };
+}
+
 function play_game(
     position_id: int,
     white: Player,
     black: Player,
     schema_version: int = GAME_LOG_SCHEMA_VERSION,
+    checkpoint_path: string? = null,
 ) -> GameLog throws GameError {
     let started = baml.time.Instant.now();
     let bridge = ChessBridge.open();
@@ -1554,6 +1655,31 @@ function play_game(
     let reason: TerminationReason = "max_moves";
     let forfeited_by: Side? = null;
     let ply = 0;
+    let prior_duration_ms = 0;
+
+    if let cp_path: string = checkpoint_path {
+        if let cp: GameCheckpoint = _try_load_checkpoint(
+            cp_path,
+            schema_version,
+            position_id,
+            start.fen,
+            white.name(),
+            black.name(),
+        ) {
+            current_fen = cp.current_fen;
+            turn = cp.turn;
+            ply = cp.ply;
+            moves_uci = cp.moves_uci;
+            moves_san = cp.moves_san;
+            plies = cp.plies;
+            white_stats = cp.white_stats;
+            black_stats = cp.black_stats;
+            prior_duration_ms = cp.accumulated_duration_ms;
+            log.info(
+                `checkpoint resume: pos=${position_id} ${white.name()} vs ${black.name()} at ply ${ply}`,
+            );
+        }
+    }
 
     while (ply < MAX_MOVES * 2) {
         let active = match (turn) {
@@ -1626,6 +1752,24 @@ function play_game(
                 }
                 turn = applied.turn ?? other_side(turn);
                 ply += 1;
+                if let cp_path: string = checkpoint_path {
+                    _save_checkpoint(cp_path, GameCheckpoint {
+                        schema_version: schema_version,
+                        position_id: position_id,
+                        start_fen: start.fen,
+                        white_name: white.name(),
+                        black_name: black.name(),
+                        current_fen: current_fen,
+                        turn: turn,
+                        ply: ply,
+                        moves_uci: moves_uci,
+                        moves_san: moves_san,
+                        plies: plies,
+                        white_stats: white_stats,
+                        black_stats: black_stats,
+                        accumulated_duration_ms: prior_duration_ms + elapsed_ms(started),
+                    });
+                }
             },
         }
     }
@@ -1696,7 +1840,7 @@ function play_game(
         black_input_tokens: black_stats.input_tokens,
         black_output_tokens: black_stats.output_tokens,
         black_reasoning_tokens: black_stats.reasoning_tokens,
-        duration_ms: elapsed_ms(started),
+        duration_ms: prior_duration_ms + elapsed_ms(started),
         pgn: pgn,
         python_chess_version: version.python_chess_version,
         stockfish_name: version.stockfish_name,
@@ -1969,4 +2113,121 @@ test "thinking extraction and taxonomy classify summary, raw_cot, redacted, and 
         classify_thinking_kind("cc/claude-opus-5(none)", null, 0),
         "none",
     )
+}
+
+test "play_game resumes cleanly from a mid-game checkpoint" {
+    let ckpt_path = "/tmp/chess960_test_resume_ckpt.json";
+    let had_old = baml.fs.exists(ckpt_path) catch (e) {
+        baml.errors.Io => false,
+    };
+    if (had_old) {
+        baml.fs.remove(ckpt_path) catch (e) {
+            baml.errors.Io => {},
+        };
+    }
+
+    // Play a deterministic Random vs Random game once with no checkpoint as reference.
+    let w = RandomPlayer { seed: 42 };
+    let b = RandomPlayer { seed: 99 };
+    let full = play_game(518, w, b, schema_version = PROTOCOL_V3_SCHEMA_VERSION);
+    assert.is_true(full.plies.length() >= 4);
+
+    // Synthesize a checkpoint at ply 2 from the reference game, preserving a fake thinking trace.
+    let split_ply = 2;
+    let prefix_plies: PlyRecord[] = [];
+    let prefix_uci: string[] = [];
+    let prefix_san: string[] = [];
+    let w_stats = SideStats.empty();
+    let b_stats = SideStats.empty();
+    let i = 0;
+    while (i < split_ply) {
+        if let rec: PlyRecord = full.plies.at(i) {
+            let patched = if (i == 0) {
+                PlyRecord {
+                    ...rec,
+                    dialog: [
+                        DialogStep {
+                            turn: 1,
+                            action: "make_move",
+                            uci: rec.uci,
+                            accepted: true,
+                            castling_diagnostic: null,
+                            input_tokens: 100,
+                            output_tokens: 50,
+                            reasoning_tokens: 30,
+                            latency_ms: 10,
+                            plan: null,
+                            raw_output: null,
+                            finish_reason: "stop",
+                            cached_input_tokens: null,
+                            resolved_model: null,
+                            thinking: "Preserved checkpoint trace.",
+                            thinking_kind: "raw_cot",
+                        },
+                    ],
+                }
+            } else {
+                rec
+            };
+            prefix_plies.push(patched);
+            prefix_uci.push(rec.uci);
+            prefix_san.push(rec.san);
+            if (rec.side == "white") {
+                w_stats.dialog_turns += rec.dialog_turns;
+            } else {
+                b_stats.dialog_turns += rec.dialog_turns;
+            }
+        }
+        i += 1;
+    }
+    let last_prefix = prefix_plies.at(split_ply - 1);
+    let resume_fen = if let lp: PlyRecord = last_prefix {
+        lp.fen_after
+    } else {
+        full.start_fen
+    };
+    _save_checkpoint(ckpt_path, GameCheckpoint {
+        schema_version: PROTOCOL_V3_SCHEMA_VERSION,
+        position_id: 518,
+        start_fen: full.start_fen,
+        white_name: w.name(),
+        black_name: b.name(),
+        current_fen: resume_fen,
+        turn: "white",
+        ply: split_ply,
+        moves_uci: prefix_uci,
+        moves_san: prefix_san,
+        plies: prefix_plies,
+        white_stats: w_stats,
+        black_stats: b_stats,
+        accumulated_duration_ms: 1234,
+    });
+
+    // Resume from ply 2 and verify exact move-by-move equivalence + preserved thinking trace + duration.
+    let resumed = play_game(
+        518,
+        w,
+        b,
+        schema_version = PROTOCOL_V3_SCHEMA_VERSION,
+        checkpoint_path = ckpt_path,
+    );
+    baml.fs.remove(ckpt_path) catch (e) {
+        baml.errors.Io => {},
+    };
+    assert.equal(resumed.final_fen, full.final_fen);
+    assert.equal(resumed.plies_played, full.plies_played);
+    assert.equal(resumed.winner, full.winner);
+    assert.equal(resumed.reason, full.reason);
+    assert.equal(resumed.pgn, full.pgn);
+    assert.is_true(resumed.duration_ms >= 1234);
+    let p0_thinking = if let p0: PlyRecord = resumed.plies.at(0) {
+        if let d0: DialogStep = p0.dialog.at(0) {
+            d0.thinking ?? ""
+        } else {
+            ""
+        }
+    } else {
+        ""
+    };
+    assert.equal(p0_thinking, "Preserved checkpoint trace.")
 }

@@ -162,13 +162,29 @@ function play_and_save(
 ) -> root.game.GameLog throws root.game.GameError {
     let fname = game_file_name(position_id, white.name(), black.name());
     let path = `${games_dir}/${fname}`;
+    let ckpt_path = `${games_dir}/.checkpoints/${fname}`;
     if (!force) {
         if let cached: root.game.GameLog = try_load_cached(path, expected_schema = schema_version) {
             log.info(`resume hit: ${path}`);
             return cached;
         }
+    } else {
+        let has_old_ckpt = baml.fs.exists(ckpt_path) catch (e) {
+            baml.errors.Io => false,
+        };
+        if (has_old_ckpt) {
+            baml.fs.remove(ckpt_path) catch (e) {
+                baml.errors.Io => {},
+            };
+        }
     }
-    let game_log = root.game.play_game(position_id, white, black, schema_version = schema_version);
+    let game_log = root.game.play_game(
+        position_id,
+        white,
+        black,
+        schema_version = schema_version,
+        checkpoint_path = ckpt_path,
+    );
     if let arch: string = root.agents.archive_dir() {
         let arch_dir = `${arch}/games_v3`;
         baml.fs.mkdir(arch_dir, baml.fs.MkdirOptions { recursive: true });
@@ -188,6 +204,14 @@ function play_and_save(
     let public_log = strip_thinking_from_log(game_log);
     baml.fs.mkdir(games_dir, baml.fs.MkdirOptions { recursive: true });
     baml.fs.write_atomic(path, baml.json.stringify(public_log).to_utf8());
+    let has_ckpt = baml.fs.exists(ckpt_path) catch (e) {
+        baml.errors.Io => false,
+    };
+    if (has_ckpt) {
+        baml.fs.remove(ckpt_path) catch (e) {
+            baml.errors.Io => {},
+        };
+    }
     public_log
 }
 

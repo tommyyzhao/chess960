@@ -5,3 +5,6 @@ __pycache__/
 .agents/
 .claude/
 leaderboard/tzmt-poster.jpg
+results/games/.checkpoints/
+results/games_v3/.checkpoints/
+results/factorial/.checkpoints/
