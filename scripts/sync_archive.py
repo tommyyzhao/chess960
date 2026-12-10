@@ -284,13 +284,16 @@ def sync(
             raise RuntimeError(f"dolt import turns failed: {res_t.stderr}\n{res_t.stdout}")
 
     if commit:
-        st = run_dolt(dolt_dir, ["status", "--porcelain"], check=False)
-        if st.stdout.strip():
+        diff_res = run_dolt(dolt_dir, ["diff", "--stat"], check=False)
+        if diff_res.stdout.strip():
             run_dolt(dolt_dir, ["add", "."])
-            run_dolt(
+            cm = run_dolt(
                 dolt_dir,
                 ["commit", "-m", f"Sync {n_games} games ({n_thinking_games} with thinking, {n_turns} turns, {n_thinking_turns} thinking turns)"],
+                check=False,
             )
+            if cm.returncode != 0 and "no changes" not in (cm.stderr + cm.stdout).lower():
+                raise RuntimeError(f"dolt commit failed ({cm.returncode}): {cm.stderr.strip() or cm.stdout.strip()}")
 
     print(
         f"Dolt archive synced at {dolt_dir}: {n_games} games ({n_thinking_games} with thinking), "
