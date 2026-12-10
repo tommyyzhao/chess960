@@ -257,14 +257,354 @@
       letter-spacing: -0.005em;
     }
 
-    /* Reticle-Framed Live Chess960 Match Centerpiece */
+    /* Reticle-Framed Live Chess960 Match Centerpiece + Flanking Thought Cards */
     .hero-center {
       width: 100%;
-      max-width: 472px;
+      max-width: 1160px;
       margin: 10px auto 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
+    }
+
+    .hero-arena {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(250px, 1fr) minmax(350px, 456px) minmax(250px, 1fr);
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .hero-thought-card {
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-radius: 8px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(17, 19, 24, 0.08);
+      display: flex;
+      flex-direction: column;
+      min-height: 260px;
+      max-height: 520px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+
+    .hero-thought-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 12px 32px rgba(37, 99, 235, 0.14);
+      opacity: 1;
+    }
+
+    .hero-thought-card.resting {
+      opacity: 0.78;
+    }
+
+    .hero-thought-card:hover {
+      opacity: 1;
+    }
+
+    .hero-thought-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--rule);
+      margin-bottom: 8px;
+    }
+
+    .hero-thought-who {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .hero-thought-who-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+    }
+
+    .hero-thought-side {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-3);
+    }
+
+    .hero-thought-model {
+      font-family: var(--sans);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hero-thought-badges {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-3);
+    }
+
+    .thought-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: inline-block;
+      animation: thoughtPulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes thoughtPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.8); }
+    }
+
+    .hero-thought-movebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-2);
+      margin-bottom: 8px;
+    }
+
+    .hero-thought-movebar .move-pill {
+      font-weight: 600;
+      color: var(--ink);
+      background: var(--bg-subtle);
+      border: 1px solid var(--rule);
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    .hero-thought-card.active .hero-thought-movebar .move-pill {
+      background: var(--accent-wash);
+      border-color: rgba(37, 99, 235, 0.28);
+      color: var(--accent);
+    }
+
+    .hero-thought-body {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      font-family: var(--sans);
+      font-size: 12.5px;
+      line-height: 1.56;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+      padding-right: 4px;
+    }
+
+    .hero-thought-headline {
+      display: block;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 5px;
+    }
+
+    .hero-thought-empty {
+      color: var(--ink-3);
+      font-style: italic;
+      font-size: 12px;
+      padding-top: 6px;
+    }
+
+    .thought-cursor {
+      display: inline-block;
+      color: var(--accent);
+      margin-left: 1px;
+      animation: cursorBlink 0.75s steps(1) infinite;
+    }
+
+    @keyframes cursorBlink {
+      0%, 50% { opacity: 1; }
+      51%, 100% { opacity: 0; }
+    }
+
+    .hero-thought-foot {
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--ink-3);
+    }
+
+    .hero-thought-expand {
+      appearance: none;
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .hero-thought-expand:hover {
+      text-decoration: underline;
+    }
+
+    .hero-speed-group {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--rule);
+      border-radius: 6px;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .hero-speed-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-2);
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 4px 8px;
+      cursor: pointer;
+      transition: background 0.12s, color 0.12s;
+    }
+
+    .hero-speed-btn + .hero-speed-btn {
+      border-left: 1px solid var(--rule);
+    }
+
+    .hero-speed-btn.active {
+      background: var(--ink);
+      color: var(--bg);
+    }
+
+    .hero-hover-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--accent);
+      background: var(--accent-wash);
+      border: 1px solid rgba(37, 99, 235, 0.22);
+      border-radius: 4px;
+      padding: 2px 7px;
+      display: none;
+    }
+
+    .hero-hover-pill.visible {
+      display: inline-block;
+    }
+
+    /* Full Thought Reader Modal */
+    .thought-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(13, 15, 20, 0.56);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .thought-modal-backdrop.open {
+      display: flex;
+    }
+
+    .thought-modal {
+      width: 100%;
+      max-width: 680px;
+      max-height: 82vh;
+      background: var(--surface-solid);
+      border: 1px solid var(--rule);
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .thought-modal-head {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .thought-modal-title {
+      font-family: var(--sans);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .thought-modal-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--ink-3);
+      margin-top: 2px;
+    }
+
+    .thought-modal-body {
+      padding: 16px 20px;
+      overflow-y: auto;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.65;
+      color: var(--ink-2);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .thought-modal-foot {
+      padding: 10px 18px;
+      border-top: 1px solid var(--rule);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--bg-subtle);
+    }
+
+    @media (max-width: 1060px) {
+      .hero-arena {
+        grid-template-columns: 1fr 1fr;
+        max-width: 720px;
+      }
+      .hero-arena .reticle-frame {
+        grid-column: 1 / -1;
+        max-width: 472px;
+        margin: 0 auto;
+      }
+      .hero-thought-card {
+        min-height: 220px;
+        max-height: 320px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .hero-arena {
+        grid-template-columns: 1fr;
+        max-width: 472px;
+      }
     }
 
     .reticle-frame {
@@ -451,8 +791,9 @@
     }
 
     .hero-controls {
-      margin-top: 10px;
+      margin-top: 12px;
       width: 100%;
+      max-width: 660px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -1720,23 +2061,29 @@
     </div>
 
     <div class="hero-center">
-      <div class="reticle-frame">
-        <span class="reticle-corner tl" aria-hidden="true"></span>
-        <span class="reticle-corner tr" aria-hidden="true"></span>
-        <span class="reticle-corner bl" aria-hidden="true"></span>
-        <span class="reticle-corner br" aria-hidden="true"></span>
+      <div class="hero-arena">
+        <aside class="hero-thought-card resting" id="hero-thought-white" aria-label="White model thoughts"></aside>
 
-        <div class="reticle-tag" id="hero-reticle-tag">
-          <span id="hero-tag-text">POS #194 · 0/0</span>
-        </div>
+        <div class="reticle-frame">
+          <span class="reticle-corner tl" aria-hidden="true"></span>
+          <span class="reticle-corner tr" aria-hidden="true"></span>
+          <span class="reticle-corner bl" aria-hidden="true"></span>
+          <span class="reticle-corner br" aria-hidden="true"></span>
 
-        <div class="hero-card">
-          <div class="hero-player" id="hero-black-bar"></div>
-          <div class="hero-board-wrap">
-            <div class="hero-board" id="hero-board" aria-label="Chess960 game replay"></div>
+          <div class="reticle-tag" id="hero-reticle-tag">
+            <span id="hero-tag-text">POS #388 · 0/0</span>
           </div>
-          <div class="hero-player" id="hero-white-bar"></div>
+
+          <div class="hero-card">
+            <div class="hero-player" id="hero-black-bar"></div>
+            <div class="hero-board-wrap">
+              <div class="hero-board" id="hero-board" aria-label="Chess960 game replay"></div>
+            </div>
+            <div class="hero-player" id="hero-white-bar"></div>
+          </div>
         </div>
+
+        <aside class="hero-thought-card resting" id="hero-thought-black" aria-label="Black model thoughts"></aside>
       </div>
 
       <div class="hero-controls">
@@ -1746,11 +2093,34 @@
           <button class="hero-btn" id="hero-next-btn" type="button" aria-label="Next move">›</button>
           <button class="hero-btn" id="hero-skip-btn" type="button">Next game</button>
         </div>
+        <div class="hero-speed-group" id="hero-speed-group" role="group" aria-label="Playback speed">
+          <button class="hero-speed-btn" type="button" data-speed="read">Read</button>
+          <button class="hero-speed-btn active" type="button" data-speed="1x">1×</button>
+          <button class="hero-speed-btn" type="button" data-speed="2x">2×</button>
+        </div>
+        <span class="hero-hover-pill" id="hero-hover-pill">Paused on hover</span>
         <span class="hero-move-readout" id="hero-move-readout"></span>
         <button class="hero-btn" id="hero-inspect-btn" type="button">Inspect ↓</button>
       </div>
 
       <div class="hero-match-pills" id="hero-match-pills" aria-label="Featured games"></div>
+    </div>
+
+    <div class="thought-modal-backdrop" id="thought-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="thought-modal-title">
+      <div class="thought-modal">
+        <div class="thought-modal-head">
+          <div>
+            <div class="thought-modal-title" id="thought-modal-title">Model Thinking</div>
+            <div class="thought-modal-sub" id="thought-modal-sub"></div>
+          </div>
+          <button class="hero-btn" id="thought-modal-close" type="button">Close</button>
+        </div>
+        <div class="thought-modal-body" id="thought-modal-body"></div>
+        <div class="thought-modal-foot">
+          <span style="font-family:var(--mono);font-size:11px;color:var(--ink-3);">Esc or click outside to resume</span>
+          <button class="hero-btn primary" id="thought-modal-inspect" type="button">Open move in Game Replay ↓</button>
+        </div>
+      </div>
     </div>
 
     <a class="hero-scroll-cue" href="#rankings" id="hero-scroll-cue">
@@ -1977,6 +2347,12 @@
       heroPlaying: true,
       heroVisible: true,
       heroTimer: null,
+      heroSpeed: "1x",
+      heroHoverPaused: false,
+      heroModalOpen: false,
+      heroModalTargetPly: 0,
+      heroStreamRaf: null,
+      heroLastStreamKey: "",
       traceCache: new Map(),
       tracePending: new Set(),
     };
@@ -1996,6 +2372,7 @@
       if (s.includes("deepseek")) return { id: "deepseek", label: "DeepSeek", color: "#3B82F6" };
       if (s.includes("mistral")) return { id: "mistral", label: "Mistral", color: "#F97316" };
       if (s.includes("gemini")) return { id: "google", label: "Google", color: "#4285F4" };
+      if (s.includes("muse")) return { id: "muse", label: "Muse", color: "#0668E1" };
       if (s.includes("grok")) return { id: "xai", label: "xAI", color: "#111318" };
       if (s.includes("amazon") || s.includes("ergo")) return { id: "amazon", label: "Amazon", color: "#F59E0B" };
       return { id: "other", label: "Model", color: "#4B5563" };
@@ -3149,7 +3526,7 @@
       const usedIdx = new Set();
 
       function tryPick(predicate) {
-        const idx = games.findIndex((e, i) => !usedIdx.has(i) && predicate(e.game));
+        const idx = games.findIndex((e, i) => !usedIdx.has(i) && predicate(e.game, e));
         if (idx >= 0) {
           usedIdx.add(idx);
           const g = games[idx].game;
@@ -3160,52 +3537,64 @@
         }
       }
 
-      // 1. Cross-provider OpenAI vs Anthropic checkmate with Chess960 castling (pos #194)
-      tryPick((g) =>
-        g.white_kind === "llm" && g.black_kind === "llm" &&
-        g.white_name.includes("gpt-6-luna") &&
-        g.black_name.includes("claude-haiku") &&
-        g.reason === "checkmate" &&
-        g.plies.some((pl) => pl.is_castling) &&
-        g.plies.length <= 50
-      );
-
-      // 2. Cross-provider Anthropic vs OpenAI checkmate (pos #388, crisp <= 65 plies)
-      tryPick((g) =>
-        g.white_kind === "llm" && g.black_kind === "llm" &&
-        g.white_name.includes("claude-haiku") &&
-        g.black_name.includes("gpt-6-luna") &&
-        g.reason === "checkmate" &&
-        g.plies.length <= 65
-      );
-
-      // 3. Flagship Anthropic Derby: Fable 5.2 vs Opus 5.5 checkmate with Chess960 castling
-      tryPick((g) =>
-        g.white_kind === "llm" && g.black_kind === "llm" &&
-        (g.white_name.includes("claude-fable-5-2") || g.black_name.includes("claude-fable-5-2")) &&
-        (g.white_name.includes("claude-opus") || g.black_name.includes("claude-opus")) &&
-        g.reason === "checkmate" &&
-        g.plies.some((pl) => pl.is_castling) &&
-        g.plies.length <= 60
-      );
-
-      // 4. Open-weight GPT-OSS vs Claude Sonnet checkmate with Chess960 castling
-      tryPick((g) =>
-        g.white_kind === "llm" && g.black_kind === "llm" &&
-        (g.white_name.includes("gpt-oss") || g.black_name.includes("gpt-oss")) &&
-        (g.white_name.includes("claude") || g.black_name.includes("claude")) &&
+      // 100% dual-thinking LLM-vs-LLM showcase playlist (every move has live thoughts from both sides!)
+      // 1. #1 Gemini 4 Neon vs Gemini 4 Hydrogen checkmate with Chess960 castling (pos #388)
+      tryPick((g, e) =>
+        e.has_thinking && g.white_kind === "llm" && g.black_kind === "llm" &&
+        g.white_name.includes("gemini-4-hydrogen") &&
+        g.black_name.includes("gemini-4-neon") &&
         g.reason === "checkmate"
       );
 
-      // 5. Additional distinct LLM-vs-LLM checkmate fallback
-      tryPick((g) =>
-        g.white_kind === "llm" && g.black_kind === "llm" &&
-        getProviderMeta(g.white_name, "llm").id !== getProviderMeta(g.black_name, "llm").id &&
-        g.reason === "checkmate" &&
-        g.plies.length >= 24 && g.plies.length <= 75
+      // 2. Cross-provider Muse Spark 1.3 Contributor (raw CoT) vs Claude Fable 5.2 (summary) checkmate + castling
+      tryPick((g, e) =>
+        e.has_thinking && g.white_kind === "llm" && g.black_kind === "llm" &&
+        g.white_name.includes("muse-spark-1.3-contributor") &&
+        g.black_name.includes("claude-fable-5-2") &&
+        g.reason === "checkmate"
       );
 
-      // General fallback if dataset is small
+      // 3. Cross-provider Claude Haiku 5.5 (summary) vs GLM 5.3 Flash (raw CoT) checkmate + castling
+      tryPick((g, e) =>
+        e.has_thinking && g.white_kind === "llm" && g.black_kind === "llm" &&
+        g.white_name.includes("claude-haiku-5-5") &&
+        g.black_name.includes("zai-glm-5-3-flash") &&
+        g.reason === "checkmate"
+      );
+
+      // 4. Flagship Anthropic Derby: Opus 5.5 vs Fable 5.2 checkmate with Chess960 castling (crisp 33p)
+      tryPick((g, e) =>
+        e.has_thinking && g.white_kind === "llm" && g.black_kind === "llm" &&
+        g.white_name.includes("claude-opus-5-5") &&
+        g.black_name.includes("claude-fable-5-2") &&
+        g.reason === "checkmate" &&
+        g.plies.some((pl) => pl.is_castling)
+      );
+
+      // 5. Fable 5.2 (high) vs Fable 5.2 (medium) checkmate with Chess960 castling (pos #194)
+      tryPick((g, e) =>
+        e.has_thinking && g.white_kind === "llm" && g.black_kind === "llm" &&
+        g.white_name.includes("claude-fable-5-2(high)") &&
+        g.black_name.includes("claude-fable-5-2(medium)") &&
+        g.reason === "checkmate" &&
+        g.plies.some((pl) => pl.is_castling)
+      );
+
+      // Fallback: any additional dual-thinking LLM-vs-LLM games
+      while (picked.length < 5 && picked.length < games.length) {
+        const idx = games.findIndex((e, i) =>
+          !usedIdx.has(i) && e.has_thinking && e.game.white_kind === "llm" && e.game.black_kind === "llm"
+        );
+        if (idx < 0) break;
+        usedIdx.add(idx);
+        const g = games[idx].game;
+        picked.push({
+          gameIdx: idx,
+          shortLabel: `${shortHeroName(g.white_name, g.white_kind)} vs ${shortHeroName(g.black_name, g.black_kind)}`,
+        });
+      }
+
+      // General fallback if dataset has fewer thinking games
       while (picked.length < 4 && picked.length < games.length) {
         const idx = games.findIndex((e, i) =>
           !usedIdx.has(i) && e.game.white_kind === "llm" && e.game.black_kind === "llm"
@@ -3283,7 +3672,8 @@
           class: `match-chip${idx === state.heroMatchIdx ? " active" : ""}`,
           onclick: () => {
             state.heroMatchIdx = idx;
-            state.heroPly = 0;
+            state.heroPly = 1;
+            state.heroLastStreamKey = "";
             renderHeroMatchPills(p);
             renderHeroStage(p);
             scheduleHeroTick();
@@ -3293,10 +3683,263 @@
       });
     }
 
+    function stopHeroStream() {
+      if (state.heroStreamRaf !== null) {
+        cancelAnimationFrame(state.heroStreamRaf);
+        state.heroStreamRaf = null;
+      }
+    }
+
+    function cleanThinkingDisplay(raw) {
+      const text = String(raw || "").trim();
+      if (!text) return { title: "", body: "" };
+      const lines = text.split(/\r?\n/);
+      let title = "";
+      let startIdx = 0;
+      const first = (lines[0] || "").trim();
+      const boldMatch = first.match(/^\*\*(.+?)\*\*$/);
+      const headingMatch = first.match(/^#{1,4}\s+(.+)$/);
+      if (boldMatch) {
+        title = boldMatch[1].replace(/`/g, "").trim();
+        startIdx = 1;
+      } else if (headingMatch) {
+        title = headingMatch[1].replace(/\*\*/g, "").replace(/`/g, "").trim();
+        startIdx = 1;
+      }
+      const rest = lines
+        .slice(startIdx)
+        .join("\n")
+        .trim()
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/`([^`]+)`/g, "$1")
+        .replace(/^#{1,4}\s+/gm, "");
+      return { title, body: rest || title };
+    }
+
+    function findLatestSideThought(g, traceDoc, side, upToPly) {
+      for (let i = upToPly - 1; i >= 0; i--) {
+        const pl = g.plies[i];
+        if (!pl || pl.side !== side) continue;
+        let text = "";
+        let kind = null;
+        let rTok = pl.reasoning_tokens || 0;
+        if (traceDoc && Array.isArray(traceDoc.plies)) {
+          const tpl = traceDoc.plies.find((x) => x.ply === pl.ply);
+          if (tpl && Array.isArray(tpl.turns) && tpl.turns.length) {
+            const parts = tpl.turns.map((t) => (t.thinking || "").trim()).filter(Boolean);
+            text = parts.join("\n\n");
+            kind = tpl.turns[tpl.turns.length - 1].thinking_kind || "summary";
+            const sumTok = tpl.turns.reduce((acc, t) => acc + Number(t.reasoning_tokens || 0), 0);
+            if (sumTok > 0) rTok = sumTok;
+          }
+        }
+        if (!text && Array.isArray(pl.dialog)) {
+          for (const st of pl.dialog) {
+            if (st.thinking && st.thinking.trim()) {
+              text = st.thinking.trim();
+              kind = st.thinking_kind || "summary";
+              if (st.reasoning_tokens > 0) rTok = st.reasoning_tokens;
+              break;
+            }
+          }
+        }
+        return {
+          plyIdx: i,
+          plyRec: pl,
+          text,
+          kind: kind || "summary",
+          reasoningTokens: rTok,
+          isCurrent: i === upToPly - 1,
+        };
+      }
+      return null;
+    }
+
+    function openThoughtModal(opts) {
+      const backdrop = document.getElementById("thought-modal-backdrop");
+      const titleEl = document.getElementById("thought-modal-title");
+      const subEl = document.getElementById("thought-modal-sub");
+      const bodyEl = document.getElementById("thought-modal-body");
+      if (!backdrop || !titleEl || !subEl || !bodyEl) return;
+      state.heroModalOpen = true;
+      state.heroModalTargetPly = opts.plyNumber;
+      stopHeroTimer();
+      stopHeroStream();
+      titleEl.textContent = opts.title;
+      subEl.textContent = opts.subtitle;
+      const cleaned = cleanThinkingDisplay(opts.rawText);
+      bodyEl.innerHTML = "";
+      if (cleaned.title && cleaned.title !== cleaned.body) {
+        bodyEl.appendChild(el("span", { class: "hero-thought-headline" }, cleaned.title));
+      }
+      bodyEl.appendChild(document.createTextNode(cleaned.body));
+      bodyEl.scrollTop = 0;
+      backdrop.classList.add("open");
+    }
+
+    function closeThoughtModal() {
+      const backdrop = document.getElementById("thought-modal-backdrop");
+      if (!backdrop) return;
+      backdrop.classList.remove("open");
+      state.heroModalOpen = false;
+      if (state.heroPlaying && !state.heroHoverPaused && state.heroVisible) {
+        scheduleHeroTick();
+      }
+    }
+
+    function updateHeroHoverUi() {
+      const pill = document.getElementById("hero-hover-pill");
+      if (pill) {
+        pill.classList.toggle("visible", state.heroHoverPaused && state.heroPlaying && !state.heroModalOpen);
+      }
+    }
+
+    function streamThoughtIntoBody(bodyEl, cleaned, streamKey, shouldAnimate) {
+      bodyEl.innerHTML = "";
+      const hasHeading = Boolean(cleaned.title && cleaned.title !== cleaned.body);
+      const headSpan = hasHeading ? el("span", { class: "hero-thought-headline" }, "") : null;
+      const textNode = document.createTextNode("");
+      const cursor = el("span", { class: "thought-cursor", "aria-hidden": "true" }, "▌");
+      if (headSpan) bodyEl.appendChild(headSpan);
+      bodyEl.appendChild(textNode);
+
+      const fullTitle = hasHeading ? cleaned.title : "";
+      const fullBody = cleaned.body || "";
+      const totalChars = fullTitle.length + fullBody.length;
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (!shouldAnimate || reduceMotion || state.heroSpeed === "2x" || state.heroLastStreamKey === streamKey) {
+        if (headSpan) headSpan.textContent = fullTitle;
+        textNode.nodeValue = fullBody;
+        return;
+      }
+
+      stopHeroStream();
+      state.heroLastStreamKey = streamKey;
+      bodyEl.appendChild(cursor);
+
+      const charsPerSec = state.heroSpeed === "read" ? 155 : 260;
+      const maxStreamChars = Math.min(totalChars, state.heroSpeed === "read" ? 820 : 540);
+      const t0 = performance.now();
+
+      function tick(now) {
+        const elapsed = (now - t0) / 1000;
+        const shown = Math.min(maxStreamChars, Math.floor(elapsed * charsPerSec));
+        if (headSpan) {
+          headSpan.textContent = fullTitle.slice(0, Math.min(shown, fullTitle.length));
+        }
+        const bodyShown = Math.max(0, shown - fullTitle.length);
+        textNode.nodeValue = fullBody.slice(0, bodyShown);
+        if (shown < maxStreamChars) {
+          state.heroStreamRaf = requestAnimationFrame(tick);
+        } else {
+          // Reveal full remainder cleanly once the animated burst finishes so scrolling shows everything
+          if (headSpan) headSpan.textContent = fullTitle;
+          textNode.nodeValue = fullBody;
+          if (cursor.parentNode) cursor.parentNode.removeChild(cursor);
+          state.heroStreamRaf = null;
+        }
+      }
+      state.heroStreamRaf = requestAnimationFrame(tick);
+    }
+
+    function renderHeroThoughtCard(host, entry, side, traceDoc, p) {
+      if (!host || !entry) return;
+      const g = entry.game;
+      const rawName = side === "white" ? g.white_name : g.black_name;
+      const kind = side === "white" ? g.white_kind : g.black_kind;
+      const info = formatModel(rawName, kind);
+      const latest = findLatestSideThought(g, traceDoc, side, state.heroPly);
+      const isCurrent = Boolean(latest && latest.isCurrent);
+
+      host.className = `hero-thought-card ${isCurrent ? "active" : "resting"}`;
+      host.innerHTML = "";
+
+      const kindBadge = latest && latest.text
+        ? (latest.kind === "raw_cot" ? "raw CoT" : "summary")
+        : (kind === "llm" ? "thinking" : "engine");
+      const tokStr = latest && latest.reasoningTokens > 0 ? `${fmtTok(latest.reasoningTokens)} tok` : "";
+
+      const head = el("div", { class: "hero-thought-head" }, [
+        el("div", { class: "hero-thought-who" }, [
+          createProviderBadge(rawName, kind, true),
+          el("div", { class: "hero-thought-who-meta" }, [
+            el("div", { class: "hero-thought-side" }, [
+              el("span", { class: `side-pip ${side === "white" ? "w" : "b"}` }),
+              el("span", {}, `${side} thoughts`),
+            ]),
+            el("div", { class: "hero-thought-model", title: info.full }, info.full),
+          ]),
+        ]),
+        el("div", { class: "hero-thought-badges" }, [
+          isCurrent ? el("span", { class: "thought-live-dot", title: "Active move" }) : null,
+          el("span", { class: "thinking-kind-tag" }, kindBadge),
+        ]),
+      ]);
+      host.appendChild(head);
+
+      const moveBar = el("div", { class: "hero-thought-movebar" });
+      if (latest) {
+        const moveNo = Math.floor(latest.plyIdx / 2) + 1;
+        const dot = side === "white" ? "." : "…";
+        const castle = latest.plyRec.is_castling ? " · 960" : "";
+        moveBar.appendChild(el("span", { class: "move-pill" }, `${moveNo}${dot} ${latest.plyRec.san}${castle}`));
+        moveBar.appendChild(el("span", {}, tokStr || `ply ${latest.plyIdx + 1}`));
+      } else {
+        moveBar.appendChild(el("span", {}, `Position #${g.position_id}`));
+        moveBar.appendChild(el("span", {}, "Waiting for move"));
+      }
+      host.appendChild(moveBar);
+
+      const bodyEl = el("div", { class: "hero-thought-body" });
+      if (!latest) {
+        bodyEl.appendChild(el("div", { class: "hero-thought-empty" },
+          side === "white"
+            ? "Evaluating the Chess960 opening position…"
+            : "Waiting for White's opening move…"
+        ));
+      } else if (latest.text) {
+        const cleaned = cleanThinkingDisplay(latest.text);
+        const streamKey = `${entry.file}:${latest.plyIdx}`;
+        streamThoughtIntoBody(bodyEl, cleaned, streamKey, isCurrent && state.heroPlaying);
+      } else if (entry.has_thinking && state.tracePending.has(entry.file)) {
+        bodyEl.appendChild(el("div", { class: "hero-thought-empty" }, "Loading captured thoughts…"));
+      } else {
+        bodyEl.appendChild(el("div", { class: "hero-thought-empty" },
+          kind === "llm" ? "No thinking trace recorded on this move." : "Engine move (no LLM trace)."
+        ));
+      }
+      host.appendChild(bodyEl);
+
+      const foot = el("div", { class: "hero-thought-foot" });
+      if (latest && latest.text) {
+        const moveNo = Math.floor(latest.plyIdx / 2) + 1;
+        const dot = side === "white" ? "." : "…";
+        const expandBtn = el("button", {
+          type: "button",
+          class: "hero-thought-expand",
+          onclick: () => openThoughtModal({
+            title: `${info.full} (${side}) — ${moveNo}${dot} ${latest.plyRec.san}`,
+            subtitle: `Position #${g.position_id} · ${kindBadge}${tokStr ? ` · ${tokStr}` : ""} · UCI ${latest.plyRec.uci}`,
+            rawText: latest.text,
+            plyNumber: latest.plyIdx + 1,
+          }),
+        }, "Expand full ↗");
+        foot.appendChild(expandBtn);
+        foot.appendChild(el("span", {}, "Hover pauses"));
+      } else {
+        foot.appendChild(el("span", {}, isCurrent ? "Active turn" : "Standby"));
+        foot.appendChild(el("span", {}, "Hover pauses"));
+      }
+      host.appendChild(foot);
+    }
+
     function renderHeroStage(p) {
       const boardHost = document.getElementById("hero-board");
       const blackBar = document.getElementById("hero-black-bar");
       const whiteBar = document.getElementById("hero-white-bar");
+      const whiteThoughtHost = document.getElementById("hero-thought-white");
+      const blackThoughtHost = document.getElementById("hero-thought-black");
       const tagText = document.getElementById("hero-tag-text");
       const moveReadout = document.getElementById("hero-move-readout");
       const playBtn = document.getElementById("hero-play-btn");
@@ -3309,6 +3952,14 @@
       const totalPlies = g.plies.length;
       if (state.heroPly > totalPlies) state.heroPly = totalPlies;
       if (state.heroPly < 0) state.heroPly = 0;
+
+      // Ensure active hero game trace is loaded & silently prefetch the next hero game's trace
+      const traceDoc = ensureGameTraceLoaded(entry, p);
+      if (state.heroMatches.length > 1) {
+        const nextMatch = state.heroMatches[(state.heroMatchIdx + 1) % state.heroMatches.length];
+        const nextEntry = (p.games || [])[nextMatch.gameIdx];
+        if (nextEntry && nextEntry.has_thinking) ensureGameTraceLoaded(nextEntry, p);
+      }
 
       const activePly = state.heroPly > 0 ? g.plies[state.heroPly - 1] : null;
       const fen = activePly ? activePly.fen_after : g.start_fen;
@@ -3326,6 +3977,8 @@
 
       renderHeroPlayerBar(blackBar, g.black_name, g.black_kind, "black", blackToMove, blackWon, isDraw, p);
       renderHeroPlayerBar(whiteBar, g.white_name, g.white_kind, "white", whiteToMove, whiteWon, isDraw, p);
+      renderHeroThoughtCard(whiteThoughtHost, entry, "white", traceDoc, p);
+      renderHeroThoughtCard(blackThoughtHost, entry, "black", traceDoc, p);
 
       boardHost.innerHTML = "";
       for (let r = 0; r < 8; r++) {
@@ -3369,6 +4022,7 @@
       if (playBtn) {
         playBtn.textContent = state.heroPlaying ? "Pause" : "Play";
       }
+      updateHeroHoverUi();
     }
 
     function stopHeroTimer() {
@@ -3380,7 +4034,7 @@
 
     function scheduleHeroTick() {
       stopHeroTimer();
-      if (!state.heroPlaying || !state.heroVisible || !state.payload || !state.heroMatches.length) return;
+      if (!state.heroPlaying || !state.heroVisible || state.heroHoverPaused || state.heroModalOpen || !state.payload || !state.heroMatches.length) return;
       const match = state.heroMatches[state.heroMatchIdx] || state.heroMatches[0];
       const entry = (state.payload.games || [])[match.gameIdx];
       if (!entry) return;
@@ -3388,17 +4042,18 @@
       const totalPlies = g.plies.length;
       const activePly = state.heroPly > 0 ? g.plies[state.heroPly - 1] : null;
 
-      let delay = 1150;
-      if (state.heroPly === 0) delay = 1900;
-      else if (state.heroPly >= totalPlies) delay = 3600;
-      else if (activePly && activePly.is_castling) delay = 1650;
+      let delay = state.heroSpeed === "read" ? 5400 : state.heroSpeed === "2x" ? 1650 : 3500;
+      if (state.heroPly === 0) delay = state.heroSpeed === "2x" ? 1300 : 1900;
+      else if (state.heroPly >= totalPlies) delay = 4200;
+      else if (activePly && activePly.is_castling) delay += 700;
 
       state.heroTimer = setTimeout(() => {
         state.heroTimer = null;
-        if (!state.heroPlaying || !state.heroVisible || !state.payload) return;
+        if (!state.heroPlaying || !state.heroVisible || state.heroHoverPaused || state.heroModalOpen || !state.payload) return;
         if (state.heroPly >= totalPlies) {
           state.heroMatchIdx = (state.heroMatchIdx + 1) % state.heroMatches.length;
           state.heroPly = 0;
+          state.heroLastStreamKey = "";
           renderHeroMatchPills(state.payload);
         } else {
           state.heroPly += 1;
@@ -3413,15 +4068,45 @@
       const games = p.games || [];
       const presets = [];
 
-      // Preset 0 (v3): First showcase game with captured thinking traces (if any)
-      const thinkingIdx = games.findIndex((e) => e.has_thinking === true);
+      // Preset 0 (v3): Premier dual-thinking LLM-vs-LLM game (Gemini 4 Hydrogen vs #1 Gemini 4 Neon)
+      let thinkingIdx = games.findIndex((e) =>
+        e.has_thinking === true &&
+        e.game.white_name.includes("gemini-4-hydrogen") &&
+        e.game.black_name.includes("gemini-4-neon") &&
+        e.game.reason === "checkmate"
+      );
+      if (thinkingIdx < 0) {
+        thinkingIdx = games.findIndex((e) =>
+          e.has_thinking === true && e.game.white_kind === "llm" && e.game.black_kind === "llm"
+        );
+      }
+      if (thinkingIdx < 0) {
+        thinkingIdx = games.findIndex((e) => e.has_thinking === true);
+      }
       if (thinkingIdx >= 0) {
         const g = games[thinkingIdx].game;
         presets.push({
           id: "thinking-showcase",
           label: `${shortHeroName(g.white_name, g.white_kind)} vs. ${shortHeroName(g.black_name, g.black_kind)} (thinking)`,
           gameIdx: thinkingIdx,
-          startPly: Math.min(8, g.plies.length),
+          startPly: Math.min(2, g.plies.length),
+        });
+      }
+
+      // Preset 0b (v3): Cross-provider raw CoT vs summary (Muse Spark 1.3 Contributor vs Claude Fable 5.2 high)
+      const museFableIdx = games.findIndex((e, i) =>
+        i !== thinkingIdx &&
+        e.has_thinking === true &&
+        e.game.white_name.includes("muse-spark-1.3-contributor") &&
+        e.game.black_name.includes("claude-fable-5-2")
+      );
+      if (museFableIdx >= 0) {
+        const g = games[museFableIdx].game;
+        presets.push({
+          id: "muse-vs-fable-thinking",
+          label: "Muse Spark 1.3 vs. Fable 5.2 (thinking)",
+          gameIdx: museFableIdx,
+          startPly: Math.min(2, g.plies.length),
         });
       }
 
@@ -3677,6 +4362,11 @@
             if (cur && cur.file === entry.file) {
               renderReplayStage(p);
             }
+            const hm = state.heroMatches[state.heroMatchIdx];
+            const hCur = hm ? (p.games || [])[hm.gameIdx] : null;
+            if (hCur && hCur.file === entry.file) {
+              renderHeroStage(p);
+            }
           });
       }
       return null;
@@ -3925,7 +4615,7 @@
               const kindLabel = thKind === "raw_cot" ? "raw CoT" : "summary";
               const rTok = (thRec && thRec.reasoning_tokens) || step.reasoning_tokens || 0;
               const tokNote = rTok > 0 ? ` · ${fmtTok(rTok)} tok` : "";
-              lines.appendChild(el("details", { class: "thinking-disclosure" }, [
+              lines.appendChild(el("details", { class: "thinking-disclosure", open: "" }, [
                 el("summary", {}, [
                   "Thinking",
                   el("span", { class: "thinking-kind-tag" }, kindLabel),
@@ -4112,7 +4802,7 @@
       state.heroMatches = buildHeroPlaylist(payload);
       if (isFirstLoad) {
         state.heroMatchIdx = 0;
-        state.heroPly = 0;
+        state.heroPly = 1;
         if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           state.heroPlaying = false;
         }
@@ -4180,7 +4870,8 @@
         skipBtn.addEventListener("click", () => {
           if (!state.payload || !state.heroMatches.length) return;
           state.heroMatchIdx = (state.heroMatchIdx + 1) % state.heroMatches.length;
-          state.heroPly = 0;
+          state.heroPly = 1;
+          state.heroLastStreamKey = "";
           renderHeroMatchPills(state.payload);
           renderHeroStage(state.payload);
           if (state.heroPlaying) scheduleHeroTick();
@@ -4192,13 +4883,76 @@
           const m = state.heroMatches[state.heroMatchIdx] || state.heroMatches[0];
           state.activePresetId = null;
           state.selectedGameIdx = m.gameIdx;
-          state.selectedPly = state.heroPly;
+          state.selectedPly = Math.max(1, state.heroPly);
           renderReplayControls(state.payload);
           renderReplayStage(state.payload);
           const replayEl = document.getElementById("replay");
           if (replayEl) replayEl.scrollIntoView({ behavior: "smooth", block: "start" });
         });
       }
+
+      // Speed selector (Read / 1x / 2x)
+      document.querySelectorAll("#hero-speed-group .hero-speed-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const sp = btn.dataset.speed || "1x";
+          state.heroSpeed = sp;
+          document.querySelectorAll("#hero-speed-group .hero-speed-btn").forEach((b) => {
+            b.classList.toggle("active", b === btn);
+          });
+          if (state.heroPlaying && !state.heroHoverPaused && !state.heroModalOpen) {
+            scheduleHeroTick();
+          }
+        });
+      });
+
+      // Hover-to-pause on flanking thought cards
+      ["hero-thought-white", "hero-thought-black"].forEach((id) => {
+        const card = document.getElementById(id);
+        if (!card) return;
+        card.addEventListener("mouseenter", () => {
+          state.heroHoverPaused = true;
+          stopHeroTimer();
+          updateHeroHoverUi();
+        });
+        card.addEventListener("mouseleave", () => {
+          state.heroHoverPaused = false;
+          updateHeroHoverUi();
+          if (state.heroPlaying && !state.heroModalOpen && state.heroVisible) {
+            scheduleHeroTick();
+          }
+        });
+      });
+
+      // Full Thought Reader Modal controls
+      const modalBackdrop = document.getElementById("thought-modal-backdrop");
+      const modalClose = document.getElementById("thought-modal-close");
+      const modalInspect = document.getElementById("thought-modal-inspect");
+      if (modalClose) modalClose.addEventListener("click", closeThoughtModal);
+      if (modalBackdrop) {
+        modalBackdrop.addEventListener("click", (ev) => {
+          if (ev.target === modalBackdrop) closeThoughtModal();
+        });
+      }
+      if (modalInspect) {
+        modalInspect.addEventListener("click", () => {
+          const targetPly = state.heroModalTargetPly || state.heroPly || 1;
+          closeThoughtModal();
+          if (!state.payload || !state.heroMatches.length) return;
+          const m = state.heroMatches[state.heroMatchIdx] || state.heroMatches[0];
+          state.activePresetId = null;
+          state.selectedGameIdx = m.gameIdx;
+          state.selectedPly = targetPly;
+          renderReplayControls(state.payload);
+          renderReplayStage(state.payload);
+          const replayEl = document.getElementById("replay");
+          if (replayEl) replayEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
+      window.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && state.heroModalOpen) {
+          closeThoughtModal();
+        }
+      });
 
       if (topbar) {
         const onScroll = () => {
