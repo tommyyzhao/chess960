@@ -425,7 +425,7 @@
       color: var(--accent);
     }
 
-    /* Scrollable iMessage bubble thread — auto-anchored to bottom (latest/conclusion) */
+    /* Scrollable message bubble thread — auto-anchored to bottom (latest/conclusion) */
     .thought-stream {
       flex: 0 1 auto;
       max-height: 396px;
@@ -433,10 +433,19 @@
       overscroll-behavior: contain;
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      padding: 10px 14px 8px 14px;
+      gap: 0;
+      padding: 10px 10px 8px 10px;
       scrollbar-width: thin;
       scrollbar-color: var(--rule) transparent;
+    }
+
+    .thought-stream.thread-fade-in {
+      animation: threadFadeIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes threadFadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
     }
 
     .thought-stream.has-overflow {
@@ -456,25 +465,61 @@
       font-family: var(--mono);
       font-size: 10px;
       color: var(--ink-3);
-      padding: 0 6px 2px;
+      padding: 0 6px 5px;
       max-width: 96%;
     }
 
     .hero-thought-col.side-white .thought-topic-caption { text-align: right; }
     .hero-thought-col.side-black .thought-topic-caption { text-align: left; }
 
+    /* Smooth grid-row wrapper so incoming bubbles glide existing bubbles upward without snapping */
+    .bubble-slot {
+      display: grid;
+      grid-template-rows: 1fr;
+      width: 100%;
+      flex-shrink: 0;
+      opacity: 1;
+      transition:
+        grid-template-rows 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.34s ease;
+    }
+
+    .bubble-slot.entering,
+    .bubble-slot.leaving {
+      grid-template-rows: 0fr;
+      opacity: 0;
+    }
+
+    .bubble-slot-inner {
+      overflow: hidden;
+      display: flex;
+      padding: 3px 2px;
+    }
+
+    .hero-thought-col.side-white .bubble-slot-inner { justify-content: flex-end; }
+    .hero-thought-col.side-black .bubble-slot-inner { justify-content: flex-start; }
+
     .thought-bubble {
       position: relative;
       max-width: 96%;
-      padding: 8px 12px;
+      padding: 9px 13px;
       border-radius: 16px;
       font-family: var(--sans);
       font-size: 12.5px;
-      line-height: 1.46;
+      line-height: 1.48;
       word-break: break-word;
-      box-shadow: 0 3px 12px rgba(17, 19, 24, 0.07);
+      box-shadow: 0 2px 10px rgba(17, 19, 24, 0.06);
       cursor: pointer;
-      transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      transform: translateY(0);
+      transition:
+        transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.3s ease,
+        box-shadow 0.3s ease,
+        opacity 0.3s ease;
+    }
+
+    .bubble-slot.entering .thought-bubble {
+      transform: translateY(6px);
     }
 
     .hero-thought-col.side-white .thought-bubble {
@@ -489,62 +534,9 @@
       border: 1px solid var(--bubble-b-border);
     }
 
-    /* Grouped iMessage corner tucking along the board-facing edge */
-    .hero-thought-col.side-white .thought-bubble.is-first:not(.is-tail) { border-bottom-right-radius: 5px; }
-    .hero-thought-col.side-white .thought-bubble.is-mid { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
-    .hero-thought-col.side-white .thought-bubble.is-tail:not(.is-first) { border-top-right-radius: 5px; }
-    .hero-thought-col.side-white .thought-bubble.is-tail { border-bottom-right-radius: 4px; }
-
-    .hero-thought-col.side-black .thought-bubble.is-first:not(.is-tail) { border-bottom-left-radius: 5px; }
-    .hero-thought-col.side-black .thought-bubble.is-mid { border-top-left-radius: 5px; border-bottom-left-radius: 5px; }
-    .hero-thought-col.side-black .thought-bubble.is-tail:not(.is-first) { border-top-left-radius: 5px; }
-    .hero-thought-col.side-black .thought-bubble.is-tail { border-bottom-left-radius: 4px; }
-
-    .hero-thought-col.active .thought-bubble.is-tail {
+    .hero-thought-col.active .thought-bubble.is-latest {
       border-color: var(--accent);
-      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.13);
-    }
-
-    /* Crisp vector iMessage speech tail pointing straight at each side of the board */
-    .bubble-tail {
-      position: absolute;
-      bottom: -1px;
-      width: 11px;
-      height: 14px;
-      pointer-events: none;
-      overflow: visible;
-    }
-
-    .hero-thought-col.side-white .bubble-tail {
-      right: -8px;
-      color: var(--bubble-w-bg);
-    }
-
-    .hero-thought-col.side-black .bubble-tail {
-      left: -8px;
-      transform: scaleX(-1);
-      color: var(--bubble-b-bg);
-    }
-
-    .bubble-tail-stroke {
-      stroke: var(--bubble-w-border);
-    }
-
-    .hero-thought-col.side-black .bubble-tail-stroke {
-      stroke: var(--bubble-b-border);
-    }
-
-    .hero-thought-col.active .thought-bubble.is-tail .bubble-tail-stroke {
-      stroke: var(--accent);
-    }
-
-    .thought-bubble.pop-in {
-      animation: bubblePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    @keyframes bubblePop {
-      from { opacity: 0; transform: translateY(8px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+      box-shadow: 0 5px 18px rgba(37, 99, 235, 0.12);
     }
 
     .thought-bubble.is-empty {
@@ -554,7 +546,7 @@
       cursor: default;
     }
 
-    /* Authentic iMessage 3-dot typing indicator bubble */
+    /* Soft 3-dot typing indicator bubble */
     .thought-bubble.is-typing {
       padding: 10px 14px;
       min-width: 52px;
@@ -3990,23 +3982,6 @@
       return { caption, bubbles };
     }
 
-    function createBubbleTailSvg() {
-      const svg = svgEl("svg", { class: "bubble-tail", viewBox: "0 0 11 14", "aria-hidden": "true" });
-      // Curved iMessage-style tail pointing bottom-right (mirrored via CSS for Black)
-      svg.appendChild(svgEl("path", {
-        d: "M0 0 C1 6 5 11 11 13 C6 13.5 2 12.5 0 11 Z",
-        fill: "currentColor",
-      }));
-      svg.appendChild(svgEl("path", {
-        class: "bubble-tail-stroke",
-        d: "M0.5 0.5 C1.5 6.2 5.2 11 10.6 12.8 C5.8 13.3 2 12.3 0.2 11",
-        fill: "none",
-        "stroke-width": "1",
-        "stroke-linecap": "round",
-      }));
-      return svg;
-    }
-
     function updateHeroPauseUi() {
       const paused = !state.heroPlaying || state.heroModalOpen;
       ["hero-thought-white", "hero-thought-black"].forEach((id) => {
@@ -4016,6 +3991,34 @@
       });
     }
 
+    function glideStreamToBottom(streamEl, durationMs = 380) {
+      if (!streamEl) return;
+      const start = performance.now();
+      function step(now) {
+        if (!streamEl.isConnected) return;
+        streamEl.scrollTop = streamEl.scrollHeight;
+        streamEl.classList.toggle("has-overflow", streamEl.scrollHeight > streamEl.clientHeight + 6);
+        if (now - start < durationMs) {
+          requestAnimationFrame(step);
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function makeBubbleSlot(bubbleEl, animateEnter = false) {
+      const slot = el("div", { class: `bubble-slot${animateEnter ? " entering" : ""}` }, [
+        el("div", { class: "bubble-slot-inner" }, [bubbleEl]),
+      ]);
+      if (animateEnter) {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            slot.classList.remove("entering");
+          });
+        });
+      }
+      return slot;
+    }
+
     function renderHeroThoughtCard(host, entry, side, traceDoc, p, opts = {}) {
       if (!host || !entry) return;
       const g = entry.game;
@@ -4023,6 +4026,7 @@
       const kind = side === "white" ? g.white_kind : g.black_kind;
       const info = formatModel(rawName, kind);
       const isPaused = !state.heroPlaying || state.heroModalOpen;
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       // Check if this side is actively thinking about the upcoming move (before it executes on the board!)
       const isThinkingUpcoming =
@@ -4037,7 +4041,6 @@
       const isCurrent = isThinkingUpcoming || (state.heroPhase !== "thinking" && Boolean(latest && latest.isCurrent));
 
       host.className = `hero-thought-col side-${side} ${isCurrent ? "active" : "resting"}${isPaused ? " is-paused" : ""}`;
-      host.innerHTML = "";
 
       const kindBadge = latest && latest.text
         ? (latest.kind === "raw_cot" ? "raw CoT" : "summary")
@@ -4050,16 +4053,113 @@
           ? `${Math.floor(latest.plyIdx / 2) + 1}${side === "white" ? "." : "…"} …`
           : `${Math.floor(latest.plyIdx / 2) + 1}${side === "white" ? "." : "…"} ${latest.plyRec.san}${latest.plyRec.is_castling ? " · 960" : ""}`;
 
+      const hasText = Boolean(latest && latest.text);
+      const parsed = hasText ? splitThoughtIntoBubbles(latest.text) : { caption: "", bubbles: [] };
+      const totalN = parsed.bubbles.length;
+      const visibleCount = hasText
+        ? (isThinkingUpcoming ? Math.min(totalN, Math.max(0, state.heroThinkRevealed)) : totalN)
+        : 0;
+      const showTyping =
+        (isThinkingUpcoming && hasText && state.heroThinkTyping && visibleCount < totalN) ||
+        (!hasText && entry.has_thinking && state.tracePending.has(entry.file) && (isThinkingUpcoming || (side === "white" && state.heroPly === 0)));
+
+      const threadKey = latest
+        ? `${entry.file}:${latest.plyIdx}:${hasText ? "t" : "n"}`
+        : `${entry.file}:empty:${side}:${showTyping ? "loading" : "wait"}`;
+
+      function openFullForLatest() {
+        if (!latest || !latest.text) return;
+        const moveNo = Math.floor(latest.plyIdx / 2) + 1;
+        const dot = side === "white" ? "." : "…";
+        openThoughtModal({
+          title: `${info.full} (${side}) — ${moveNo}${dot} ${latest.plyRec.san}`,
+          subtitle: `Position #${g.position_id} · ${kindBadge}${tokStr ? ` · ${tokStr}` : ""} · UCI ${latest.plyRec.uci}`,
+          rawText: latest.text,
+          plyNumber: latest.plyIdx + 1,
+        });
+      }
+
+      function buildBubbleNode(para, idx) {
+        const bubble = el("div", { class: "thought-bubble", "data-bidx": String(idx) }, para);
+        bubble.addEventListener("dblclick", openFullForLatest);
+        return bubble;
+      }
+
+      function buildTypingSlot(animateEnter) {
+        const bubble = el("div", { class: "thought-bubble is-typing", "aria-label": "Thinking" }, [
+          el("span", { class: "typing-dots" }, [el("span"), el("span"), el("span")]),
+        ]);
+        const slot = makeBubbleSlot(bubble, animateEnter);
+        slot.dataset.typing = "1";
+        return slot;
+      }
+
+      function syncLatestHighlight(streamEl) {
+        const all = streamEl.querySelectorAll(".thought-bubble[data-bidx]");
+        all.forEach((b, i) => b.classList.toggle("is-latest", i === all.length - 1 && !showTyping));
+      }
+
+      // Incremental path: same move thread already mounted — glide new bubbles in without rebuilding DOM!
+      const existingStream = host.querySelector(".thought-stream");
+      if (existingStream && host.dataset.threadKey === threadKey && hasText) {
+        const pillNode = host.querySelector(".thought-meta-move");
+        if (pillNode && pillNode.textContent !== movePillText) pillNode.textContent = movePillText;
+        const tokNode = host.querySelector(".thought-meta-tok");
+        if (tokNode) tokNode.textContent = !isThinkingUpcoming && tokStr ? tokStr : "";
+        const dotNode = host.querySelector(".thought-live-dot");
+        if (dotNode) dotNode.style.display = isCurrent ? "" : "none";
+
+        const mountedBubbles = existingStream.querySelectorAll(".thought-bubble[data-bidx]");
+        const mountedCount = mountedBubbles.length;
+
+        if (visibleCount >= mountedCount) {
+          let typingSlot = existingStream.querySelector(".bubble-slot[data-typing='1']:not(.leaving)");
+          const animateNew = Boolean(opts.justRevealed && !reduceMotion);
+
+          for (let idx = mountedCount; idx < visibleCount; idx++) {
+            const slot = makeBubbleSlot(buildBubbleNode(parsed.bubbles[idx], idx), animateNew);
+            if (typingSlot) {
+              existingStream.insertBefore(slot, typingSlot);
+            } else {
+              existingStream.appendChild(slot);
+            }
+          }
+
+          if (showTyping && !typingSlot) {
+            existingStream.appendChild(buildTypingSlot(!reduceMotion));
+          } else if (!showTyping && typingSlot) {
+            typingSlot.classList.add("leaving");
+            setTimeout(() => {
+              if (typingSlot.parentNode) typingSlot.parentNode.removeChild(typingSlot);
+            }, 360);
+          }
+
+          syncLatestHighlight(existingStream);
+          if (visibleCount > mountedCount || (!showTyping && typingSlot)) {
+            glideStreamToBottom(existingStream, animateNew ? 420 : 80);
+          }
+          return;
+        }
+      }
+
+      // Fresh mount for a brand-new move thread (or match switch / manual step back)
+      host.dataset.threadKey = threadKey;
+      host.innerHTML = "";
+
       const metaStrip = el("div", { class: "thought-meta-strip" }, [
         el("div", { class: "thought-meta-left" }, [
           el("span", { class: "thought-meta-move" }, movePillText),
           el("span", { class: "thought-meta-model", title: info.full }, shortHeroName(rawName, kind)),
         ]),
         el("div", { class: "thought-meta-right" }, [
-          !isThinkingUpcoming && tokStr ? el("span", {}, tokStr) : null,
-          isCurrent ? el("span", { class: "thought-live-dot", "aria-hidden": "true" }) : null,
+          el("span", { class: "thought-meta-tok" }, !isThinkingUpcoming && tokStr ? tokStr : ""),
+          el("span", {
+            class: "thought-live-dot",
+            style: isCurrent ? "" : "display:none;",
+            "aria-hidden": "true",
+          }),
           el("span", { class: "thought-pause-glyph", title: "Paused", "aria-label": "Paused" }, "❚❚"),
-          latest && latest.text
+          hasText
             ? el("button", {
                 type: "button",
                 class: "thought-expand-icon",
@@ -4067,95 +4167,48 @@
                 "aria-label": "Open full thought",
                 onclick: (ev) => {
                   ev.stopPropagation();
-                  const moveNo = Math.floor(latest.plyIdx / 2) + 1;
-                  const dot = side === "white" ? "." : "…";
-                  openThoughtModal({
-                    title: `${info.full} (${side}) — ${moveNo}${dot} ${latest.plyRec.san}`,
-                    subtitle: `Position #${g.position_id} · ${kindBadge}${tokStr ? ` · ${tokStr}` : ""} · UCI ${latest.plyRec.uci}`,
-                    rawText: latest.text,
-                    plyNumber: latest.plyIdx + 1,
-                  });
+                  openFullForLatest();
                 },
               }, "↗")
             : null,
         ]),
       ]);
 
-      const streamEl = el("div", { class: "thought-stream" });
-
-      function appendTypingBubble(hasPrev) {
-        const cls = `thought-bubble is-typing is-tail${hasPrev ? "" : " is-first"} pop-in`;
-        streamEl.appendChild(el("div", { class: cls, "aria-label": "Thinking" }, [
-          el("span", { class: "typing-dots" }, [el("span"), el("span"), el("span")]),
-          createBubbleTailSvg(),
-        ]));
-      }
+      const streamEl = el("div", { class: `thought-stream${!reduceMotion ? " thread-fade-in" : ""}` });
 
       if (!latest) {
-        if (side === "white" && state.heroPly === 0 && entry.has_thinking && state.tracePending.has(entry.file)) {
-          appendTypingBubble(false);
+        if (showTyping) {
+          streamEl.appendChild(buildTypingSlot(false));
         } else {
-          streamEl.appendChild(el("div", { class: "thought-bubble is-first is-tail is-empty" }, [
-            side === "white" ? "Evaluating the Chess960 opening…" : "Waiting for White's opening move…",
-            createBubbleTailSvg(),
-          ]));
+          streamEl.appendChild(makeBubbleSlot(
+            el("div", { class: "thought-bubble is-empty" },
+              side === "white" ? "Evaluating the Chess960 opening…" : "Waiting for White's opening move…"
+            ),
+            false
+          ));
         }
-      } else if (latest.text) {
-        const parsed = splitThoughtIntoBubbles(latest.text);
+      } else if (hasText) {
         if (parsed.caption) {
           streamEl.appendChild(el("div", { class: "thought-topic-caption" }, parsed.caption));
         }
-
-        const totalN = parsed.bubbles.length;
-        const visibleCount = isThinkingUpcoming
-          ? Math.min(totalN, Math.max(0, state.heroThinkRevealed))
-          : totalN;
-        const showTyping = isThinkingUpcoming && state.heroThinkTyping && visibleCount < totalN;
-        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const animateIdx = opts.justRevealed && !reduceMotion ? visibleCount - 1 : -1;
-
         for (let idx = 0; idx < visibleCount; idx++) {
-          const para = parsed.bubbles[idx];
-          const isFirst = idx === 0;
-          const isLastBubble = idx === visibleCount - 1;
-          const isTail = isLastBubble && !showTyping;
-          const cls = [
-            "thought-bubble",
-            isFirst ? "is-first" : "",
-            !isFirst && !isTail ? "is-mid" : "",
-            isTail ? "is-tail" : "",
-            idx === animateIdx ? "pop-in" : "",
-          ].filter(Boolean).join(" ");
-          const bubble = el("div", { class: cls }, [
-            document.createTextNode(para),
-            isTail ? createBubbleTailSvg() : null,
-          ]);
-          bubble.addEventListener("dblclick", () => {
-            const moveNo = Math.floor(latest.plyIdx / 2) + 1;
-            const dot = side === "white" ? "." : "…";
-            openThoughtModal({
-              title: `${info.full} (${side}) — ${moveNo}${dot} ${latest.plyRec.san}`,
-              subtitle: `Position #${g.position_id} · ${kindBadge}${tokStr ? ` · ${tokStr}` : ""} · UCI ${latest.plyRec.uci}`,
-              rawText: latest.text,
-              plyNumber: latest.plyIdx + 1,
-            });
-          });
-          streamEl.appendChild(bubble);
+          streamEl.appendChild(makeBubbleSlot(buildBubbleNode(parsed.bubbles[idx], idx), false));
         }
-
         if (showTyping) {
-          appendTypingBubble(visibleCount > 0);
+          streamEl.appendChild(buildTypingSlot(false));
         }
-      } else if (entry.has_thinking && state.tracePending.has(entry.file)) {
-        appendTypingBubble(false);
+        syncLatestHighlight(streamEl);
+      } else if (showTyping) {
+        streamEl.appendChild(buildTypingSlot(false));
       } else {
-        streamEl.appendChild(el("div", { class: "thought-bubble is-first is-tail is-empty" }, [
-          kind === "llm" ? "No thinking trace recorded on this move." : "Engine move (no LLM trace).",
-          createBubbleTailSvg(),
-        ]));
+        streamEl.appendChild(makeBubbleSlot(
+          el("div", { class: "thought-bubble is-empty" },
+            kind === "llm" ? "No thinking trace recorded on this move." : "Engine move (no LLM trace)."
+          ),
+          false
+        ));
       }
 
-      // Black (top-anchored): meta strip above bubbles; White (bottom-anchored): bubbles above meta strip
       if (side === "white") {
         host.appendChild(streamEl);
         host.appendChild(metaStrip);
@@ -4164,7 +4217,6 @@
         host.appendChild(streamEl);
       }
 
-      // Always auto-scroll to the latest bubble by default + toggle top dissolve mask if scrollable
       requestAnimationFrame(() => {
         streamEl.scrollTop = streamEl.scrollHeight;
         streamEl.classList.toggle("has-overflow", streamEl.scrollHeight > streamEl.clientHeight + 6);
