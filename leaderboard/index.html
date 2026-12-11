@@ -2305,7 +2305,7 @@
           <button type="button" class="dolt-chip" data-q="sacrifice">Sacrifice</button>
           <button type="button" class="dolt-chip" data-model="gemini-4-neon">Gemini 4 Neon</button>
           <button type="button" class="dolt-chip" data-model="claude-fable-5-2">Claude Fable 5.2</button>
-          <button type="button" class="dolt-chip" data-model="muse-">Muse Contributor</button>
+          <button type="button" class="dolt-chip" data-model="muse-">Muse</button>
         </div>
         <div class="dolt-status" id="dolt-status">Click a preset or search to query captured thinking traces live from DoltHub.</div>
         <div class="dolt-results" id="dolt-results"></div>
@@ -2675,13 +2675,16 @@
       } else if (core.toLowerCase() === "gpt-oss-120b") {
         effort = "medium";
       }
+      core = core.replace(/-contributor$/i, "");
 
       const map = {
         "claude-fable-5-2": "Claude Fable 5.2",
         "claude-fable-5-1": "Claude Fable 5.1",
+        "claude-fable-5": "Claude Fable 5",
         "claude-opus-5-5": "Claude Opus 5.5",
         "claude-opus-5": "Claude Opus 5",
         "claude-sonnet-5-5": "Claude Sonnet 5.5",
+        "claude-sonnet-5": "Claude Sonnet 5",
         "claude-haiku-5-5": "Claude Haiku 5.5",
         "claude-haiku-4-5-20251001": "Claude Haiku 4.5",
         "gpt-6-luna": "GPT-6 Luna",
@@ -2689,6 +2692,8 @@
         "grok-4.7": "Grok 4.7",
         "minimax-m4": "MiniMax M4",
         "minimax-m3.1-flash": "MiniMax M3.1 Flash",
+        "gemini-4-neon": "Gemini 4 Neon",
+        "gemini-4-hydrogen": "Gemini 4 Hydrogen",
         "gemini-3.6-flash": "Gemini 3.6 Flash",
         "amazon-ergo": "Amazon Ergo",
         "zai-glm-5-3": "GLM 5.3",
@@ -2698,6 +2703,9 @@
         "deepseek-v4.1-flash": "DeepSeek v4.1 Flash",
         "mistral-medium-3.5": "Mistral Medium 3.5",
         "muse-ember-1.0": "Muse Ember 1.0",
+        "muse-spark-1.2": "Muse Spark 1.2",
+        "muse-spark-1.3": "Muse Spark 1.3",
+        "muse-wonder-1.0": "Muse Wonder 1.0",
       };
       const title = map[core.toLowerCase()] || core
         .replace(/[-_]+/g, " ")
@@ -3625,10 +3633,10 @@
         g.reason === "checkmate"
       );
 
-      // 2. Cross-provider Muse Spark 1.3 Contributor (raw CoT) vs Claude Fable 5.2 (summary) checkmate + castling
+      // 2. Cross-provider Muse Spark 1.3 (raw CoT) vs Claude Fable 5.2 (summary) checkmate + castling
       tryPick((g, e) =>
         e.has_thinking && g.white_kind === "llm" && g.black_kind === "llm" &&
-        g.white_name.includes("muse-spark-1.3-contributor") &&
+        g.white_name.includes("muse-spark-1.3") &&
         g.black_name.includes("claude-fable-5-2") &&
         g.reason === "checkmate"
       );
@@ -4242,11 +4250,11 @@
         });
       }
 
-      // Preset 0b (v3): Cross-provider raw CoT vs summary (Muse Spark 1.3 Contributor vs Claude Fable 5.2 high)
+      // Preset 0b (v3): Cross-provider raw CoT vs summary (Muse Spark 1.3 vs Claude Fable 5.2 high)
       const museFableIdx = games.findIndex((e, i) =>
         i !== thinkingIdx &&
         e.has_thinking === true &&
-        e.game.white_name.includes("muse-spark-1.3-contributor") &&
+        e.game.white_name.includes("muse-spark-1.3") &&
         e.game.black_name.includes("claude-fable-5-2")
       );
       if (museFableIdx >= 0) {
@@ -4548,9 +4556,12 @@
           const sideDot = plyNum % 2 === 0 ? "." : "...";
           const rtok = Number(r.reasoning_tokens || 0);
           const kind = r.thinking_kind || "summary";
+          const isEngine = (n) => /^(Random|FSF-|Stockfish-|Maia-|Patricia-|Martuni)/i.test(String(n || ""));
+          const modelLabel = formatModel(r.model || "", isEngine(r.model) ? "engine" : "llm").full;
+          const oppLabel = formatModel(r.opponent || "", isEngine(r.opponent) ? "engine" : "llm").full;
           const btn = el("button", { type: "button", class: "dolt-hit" }, [
             el("div", { class: "dolt-hit-top" }, [
-              el("span", {}, `${r.model} vs ${r.opponent} · ${moveNo}${sideDot} ${r.san || ""}`),
+              el("span", {}, `${modelLabel} vs ${oppLabel} · ${moveNo}${sideDot} ${r.san || ""}`),
               el("span", { style: "color:var(--ink-3)" }, `${kind}${rtok > 0 ? ` · ${rtok} tok` : ""}`),
             ]),
             el("div", { class: "dolt-hit-snippet" }, `${String(r.snippet || "").trim()}${String(r.snippet || "").length >= 320 ? "…" : ""}`),
