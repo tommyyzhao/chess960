@@ -554,6 +554,40 @@
       cursor: default;
     }
 
+    /* Authentic iMessage 3-dot typing indicator bubble */
+    .thought-bubble.is-typing {
+      padding: 10px 14px;
+      min-width: 52px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+    }
+
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      height: 8px;
+    }
+
+    .typing-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ink-3);
+      opacity: 0.45;
+      animation: typingBounce 1.05s ease-in-out infinite;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.16s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.32s; }
+
+    @keyframes typingBounce {
+      0%, 60%, 100% { transform: translateY(0); opacity: 0.4; }
+      30% { transform: translateY(-3.5px); opacity: 0.95; }
+    }
+
     .hero-speed-group {
       display: inline-flex;
       align-items: center;
@@ -2432,6 +2466,11 @@
       heroModalTargetPly: 0,
       heroStreamRaf: null,
       heroLastStreamKey: "",
+      heroPhase: "idle",
+      heroThinkPlyIdx: -1,
+      heroThinkRevealed: 0,
+      heroThinkTotal: 0,
+      heroThinkTyping: false,
       traceCache: new Map(),
       tracePending: new Set(),
     };
@@ -3758,9 +3797,9 @@
           type: "button",
           class: `match-chip${idx === state.heroMatchIdx ? " active" : ""}`,
           onclick: () => {
+            resetHeroThinking();
             state.heroMatchIdx = idx;
-            state.heroPly = 1;
-            state.heroLastStreamKey = "";
+            state.heroPly = 0;
             renderHeroMatchPills(p);
             renderHeroStage(p);
             scheduleHeroTick();
@@ -3803,43 +3842,59 @@
       return { title, body: rest || title };
     }
 
+    function lookupPlyThought(g, traceDoc, plyIdx) {
+      const pl = g.plies[plyIdx];
+      if (!pl) return null;
+      let text = "";
+      let kind = null;
+      let rTok = pl.reasoning_tokens || 0;
+      if (traceDoc && Array.isArray(traceDoc.plies)) {
+        const tpl = traceDoc.plies.find((x) => x.ply === pl.ply);
+        if (tpl && Array.isArray(tpl.turns) && tpl.turns.length) {
+          const parts = tpl.turns.map((t) => (t.thinking || "").trim()).filter(Boolean);
+          text = parts.join("\n\n");
+          kind = tpl.turns[tpl.turns.length - 1].thinking_kind || "summary";
+          const sumTok = tpl.turns.reduce((acc, t) => acc + Number(t.reasoning_tokens || 0), 0);
+          if (sumTok > 0) rTok = sumTok;
+        }
+      }
+      if (!text && Array.isArray(pl.dialog)) {
+        for (const st of pl.dialog) {
+          if (st.thinking && st.thinking.trim()) {
+            text = st.thinking.trim();
+            kind = st.thinking_kind || "summary";
+            if (st.reasoning_tokens > 0) rTok = st.reasoning_tokens;
+            break;
+          }
+        }
+      }
+      return {
+        plyIdx,
+        plyRec: pl,
+        text,
+        kind: kind || "summary",
+        reasoningTokens: rTok,
+      };
+    }
+
     function findLatestSideThought(g, traceDoc, side, upToPly) {
       for (let i = upToPly - 1; i >= 0; i--) {
         const pl = g.plies[i];
         if (!pl || pl.side !== side) continue;
-        let text = "";
-        let kind = null;
-        let rTok = pl.reasoning_tokens || 0;
-        if (traceDoc && Array.isArray(traceDoc.plies)) {
-          const tpl = traceDoc.plies.find((x) => x.ply === pl.ply);
-          if (tpl && Array.isArray(tpl.turns) && tpl.turns.length) {
-            const parts = tpl.turns.map((t) => (t.thinking || "").trim()).filter(Boolean);
-            text = parts.join("\n\n");
-            kind = tpl.turns[tpl.turns.length - 1].thinking_kind || "summary";
-            const sumTok = tpl.turns.reduce((acc, t) => acc + Number(t.reasoning_tokens || 0), 0);
-            if (sumTok > 0) rTok = sumTok;
-          }
-        }
-        if (!text && Array.isArray(pl.dialog)) {
-          for (const st of pl.dialog) {
-            if (st.thinking && st.thinking.trim()) {
-              text = st.thinking.trim();
-              kind = st.thinking_kind || "summary";
-              if (st.reasoning_tokens > 0) rTok = st.reasoning_tokens;
-              break;
-            }
-          }
-        }
-        return {
-          plyIdx: i,
-          plyRec: pl,
-          text,
-          kind: kind || "summary",
-          reasoningTokens: rTok,
-          isCurrent: i === upToPly - 1,
-        };
+        const rec = lookupPlyThought(g, traceDoc, i);
+        return rec ? { ...rec, isCurrent: i === upToPly - 1 } : null;
       }
       return null;
+    }
+
+    function resetHeroThinking() {
+      stopHeroTimer();
+      state.heroPhase = "idle";
+      state.heroThinkPlyIdx = -1;
+      state.heroThinkRevealed = 0;
+      state.heroThinkTotal = 0;
+      state.heroThinkTyping = false;
+      state.heroLastStreamKey = "";
     }
 
     function openThoughtModal(opts) {
@@ -3961,15 +4016,25 @@
       });
     }
 
-    function renderHeroThoughtCard(host, entry, side, traceDoc, p) {
+    function renderHeroThoughtCard(host, entry, side, traceDoc, p, opts = {}) {
       if (!host || !entry) return;
       const g = entry.game;
       const rawName = side === "white" ? g.white_name : g.black_name;
       const kind = side === "white" ? g.white_kind : g.black_kind;
       const info = formatModel(rawName, kind);
-      const latest = findLatestSideThought(g, traceDoc, side, state.heroPly);
-      const isCurrent = Boolean(latest && latest.isCurrent);
       const isPaused = !state.heroPlaying || state.heroModalOpen;
+
+      // Check if this side is actively thinking about the upcoming move (before it executes on the board!)
+      const isThinkingUpcoming =
+        state.heroPhase === "thinking" &&
+        state.heroThinkPlyIdx >= 0 &&
+        g.plies[state.heroThinkPlyIdx] &&
+        g.plies[state.heroThinkPlyIdx].side === side;
+
+      const latest = isThinkingUpcoming
+        ? { ...lookupPlyThought(g, traceDoc, state.heroThinkPlyIdx), isCurrent: true }
+        : findLatestSideThought(g, traceDoc, side, state.heroPly);
+      const isCurrent = isThinkingUpcoming || (state.heroPhase !== "thinking" && Boolean(latest && latest.isCurrent));
 
       host.className = `hero-thought-col side-${side} ${isCurrent ? "active" : "resting"}${isPaused ? " is-paused" : ""}`;
       host.innerHTML = "";
@@ -3979,17 +4044,19 @@
         : (kind === "llm" ? "thinking" : "engine");
       const tokStr = latest && latest.reasoningTokens > 0 ? `${fmtTok(latest.reasoningTokens)} tok` : "";
 
+      const movePillText = !latest
+        ? `#${g.position_id}`
+        : isThinkingUpcoming
+          ? `${Math.floor(latest.plyIdx / 2) + 1}${side === "white" ? "." : "…"} …`
+          : `${Math.floor(latest.plyIdx / 2) + 1}${side === "white" ? "." : "…"} ${latest.plyRec.san}${latest.plyRec.is_castling ? " · 960" : ""}`;
+
       const metaStrip = el("div", { class: "thought-meta-strip" }, [
         el("div", { class: "thought-meta-left" }, [
-          latest
-            ? el("span", { class: "thought-meta-move" },
-                `${Math.floor(latest.plyIdx / 2) + 1}${side === "white" ? "." : "…"} ${latest.plyRec.san}${latest.plyRec.is_castling ? " · 960" : ""}`
-              )
-            : el("span", { class: "thought-meta-move" }, `#${g.position_id}`),
+          el("span", { class: "thought-meta-move" }, movePillText),
           el("span", { class: "thought-meta-model", title: info.full }, shortHeroName(rawName, kind)),
         ]),
         el("div", { class: "thought-meta-right" }, [
-          tokStr ? el("span", {}, tokStr) : null,
+          !isThinkingUpcoming && tokStr ? el("span", {}, tokStr) : null,
           isCurrent ? el("span", { class: "thought-live-dot", "aria-hidden": "true" }) : null,
           el("span", { class: "thought-pause-glyph", title: "Paused", "aria-label": "Paused" }, "❚❚"),
           latest && latest.text
@@ -4016,41 +4083,53 @@
 
       const streamEl = el("div", { class: "thought-stream" });
 
-      if (!latest) {
-        const emptyBubble = el("div", { class: "thought-bubble is-first is-tail is-empty" }, [
-          side === "white" ? "Evaluating the Chess960 opening…" : "Waiting for White's opening move…",
+      function appendTypingBubble(hasPrev) {
+        const cls = `thought-bubble is-typing is-tail${hasPrev ? "" : " is-first"} pop-in`;
+        streamEl.appendChild(el("div", { class: cls, "aria-label": "Thinking" }, [
+          el("span", { class: "typing-dots" }, [el("span"), el("span"), el("span")]),
           createBubbleTailSvg(),
-        ]);
-        streamEl.appendChild(emptyBubble);
+        ]));
+      }
+
+      if (!latest) {
+        if (side === "white" && state.heroPly === 0 && entry.has_thinking && state.tracePending.has(entry.file)) {
+          appendTypingBubble(false);
+        } else {
+          streamEl.appendChild(el("div", { class: "thought-bubble is-first is-tail is-empty" }, [
+            side === "white" ? "Evaluating the Chess960 opening…" : "Waiting for White's opening move…",
+            createBubbleTailSvg(),
+          ]));
+        }
       } else if (latest.text) {
         const parsed = splitThoughtIntoBubbles(latest.text);
         if (parsed.caption) {
           streamEl.appendChild(el("div", { class: "thought-topic-caption" }, parsed.caption));
         }
-        const streamKey = `${entry.file}:${latest.plyIdx}`;
-        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        const shouldPop = isCurrent && state.heroPlaying && !reduceMotion && state.heroSpeed !== "2x" && state.heroLastStreamKey !== streamKey;
-        if (shouldPop) state.heroLastStreamKey = streamKey;
 
-        const n = parsed.bubbles.length;
-        parsed.bubbles.forEach((para, idx) => {
+        const totalN = parsed.bubbles.length;
+        const visibleCount = isThinkingUpcoming
+          ? Math.min(totalN, Math.max(0, state.heroThinkRevealed))
+          : totalN;
+        const showTyping = isThinkingUpcoming && state.heroThinkTyping && visibleCount < totalN;
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const animateIdx = opts.justRevealed && !reduceMotion ? visibleCount - 1 : -1;
+
+        for (let idx = 0; idx < visibleCount; idx++) {
+          const para = parsed.bubbles[idx];
           const isFirst = idx === 0;
-          const isTail = idx === n - 1;
+          const isLastBubble = idx === visibleCount - 1;
+          const isTail = isLastBubble && !showTyping;
           const cls = [
             "thought-bubble",
             isFirst ? "is-first" : "",
             !isFirst && !isTail ? "is-mid" : "",
             isTail ? "is-tail" : "",
-            shouldPop && idx >= Math.max(0, n - 3) ? "pop-in" : "",
+            idx === animateIdx ? "pop-in" : "",
           ].filter(Boolean).join(" ");
           const bubble = el("div", { class: cls }, [
             document.createTextNode(para),
             isTail ? createBubbleTailSvg() : null,
           ]);
-          if (shouldPop && idx >= Math.max(0, n - 3)) {
-            const stepOffset = idx - Math.max(0, n - 3);
-            bubble.style.animationDelay = `${stepOffset * 90}ms`;
-          }
           bubble.addEventListener("dblclick", () => {
             const moveNo = Math.floor(latest.plyIdx / 2) + 1;
             const dot = side === "white" ? "." : "…";
@@ -4062,12 +4141,13 @@
             });
           });
           streamEl.appendChild(bubble);
-        });
+        }
+
+        if (showTyping) {
+          appendTypingBubble(visibleCount > 0);
+        }
       } else if (entry.has_thinking && state.tracePending.has(entry.file)) {
-        streamEl.appendChild(el("div", { class: "thought-bubble is-first is-tail is-empty" }, [
-          "Loading captured thoughts…",
-          createBubbleTailSvg(),
-        ]));
+        appendTypingBubble(false);
       } else {
         streamEl.appendChild(el("div", { class: "thought-bubble is-first is-tail is-empty" }, [
           kind === "llm" ? "No thinking trace recorded on this move." : "Engine move (no LLM trace).",
@@ -4084,7 +4164,7 @@
         host.appendChild(streamEl);
       }
 
-      // Always auto-scroll to the latest (conclusion) bubble by default + toggle top dissolve mask if scrollable
+      // Always auto-scroll to the latest bubble by default + toggle top dissolve mask if scrollable
       requestAnimationFrame(() => {
         streamEl.scrollTop = streamEl.scrollHeight;
         streamEl.classList.toggle("has-overflow", streamEl.scrollHeight > streamEl.clientHeight + 6);
@@ -4189,6 +4269,21 @@
       }
     }
 
+    function computeBubbleDelayMs(nextIdx, totalN, paraText, speed) {
+      const spMult = speed === "read" ? 1.55 : speed === "2x" ? 0.46 : 1.0;
+      const jitter = 0.78 + Math.random() * 0.44; // +-22% organic jitter
+      if (nextIdx === 0) {
+        // Initial typing indicator beat before bubble #1 pops in
+        return Math.round(440 * spMult * jitter);
+      }
+      // For long traces (> 6 bubbles), burst early setup paragraphs briskly, then slow down for the final 3
+      if (totalN > 6 && nextIdx < totalN - 3) {
+        return Math.round(105 * spMult * jitter);
+      }
+      const lenBonus = Math.min(240, String(paraText || "").length * 0.72);
+      return Math.round((360 + lenBonus) * spMult * jitter);
+    }
+
     function scheduleHeroTick() {
       stopHeroTimer();
       if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload || !state.heroMatches.length) return;
@@ -4197,27 +4292,113 @@
       if (!entry) return;
       const g = entry.game;
       const totalPlies = g.plies.length;
-      const activePly = state.heroPly > 0 ? g.plies[state.heroPly - 1] : null;
+      const traceDoc = ensureGameTraceLoaded(entry, state.payload);
+      const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const spMult = state.heroSpeed === "read" ? 1.5 : state.heroSpeed === "2x" ? 0.48 : 1.0;
 
-      let delay = state.heroSpeed === "read" ? 5400 : state.heroSpeed === "2x" ? 1650 : 3500;
-      if (state.heroPly === 0) delay = state.heroSpeed === "2x" ? 1300 : 1900;
-      else if (state.heroPly >= totalPlies) delay = 4200;
-      else if (activePly && activePly.is_castling) delay += 700;
+      // Phase 1: Actively thinking through the upcoming move bubble-by-bubble before executing it
+      if (state.heroPhase === "thinking" && state.heroThinkPlyIdx >= 0 && state.heroThinkPlyIdx < totalPlies) {
+        // Wait for trace sidecar to arrive before ticking bubbles
+        if (entry.has_thinking && state.tracePending.has(entry.file)) return;
+
+        const upcoming = lookupPlyThought(g, traceDoc, state.heroThinkPlyIdx);
+        const parsed = upcoming && upcoming.text ? splitThoughtIntoBubbles(upcoming.text) : { caption: "", bubbles: [] };
+        const n = parsed.bubbles.length;
+        state.heroThinkTotal = n;
+
+        if (n === 0 || reduceMotion) {
+          // No thinking text on this ply (or reduced motion): commit the move after a brief beat
+          const delay = Math.round(520 * spMult);
+          state.heroTimer = setTimeout(() => {
+            state.heroTimer = null;
+            if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
+            state.heroPly = state.heroThinkPlyIdx + 1;
+            state.heroPhase = "idle";
+            state.heroThinkPlyIdx = -1;
+            state.heroThinkRevealed = 0;
+            state.heroThinkTyping = false;
+            renderHeroStage(state.payload);
+            scheduleHeroTick();
+          }, delay);
+          return;
+        }
+
+        if (state.heroThinkRevealed < n) {
+          const nextIdx = state.heroThinkRevealed;
+          const delay = computeBubbleDelayMs(nextIdx, n, parsed.bubbles[nextIdx], state.heroSpeed);
+          state.heroTimer = setTimeout(() => {
+            state.heroTimer = null;
+            if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
+            state.heroThinkRevealed += 1;
+            state.heroThinkTyping = state.heroThinkRevealed < n;
+            const side = g.plies[state.heroThinkPlyIdx].side;
+            const host = document.getElementById(side === "white" ? "hero-thought-white" : "hero-thought-black");
+            renderHeroThoughtCard(host, entry, side, traceDoc, state.payload, { justRevealed: true });
+            scheduleHeroTick();
+          }, delay);
+          return;
+        }
+
+        // All bubbles (ending with the conclusion) are visible — brief reading beat, then play the move!
+        const conclusionHold = Math.round(640 * spMult * (0.88 + Math.random() * 0.24));
+        state.heroTimer = setTimeout(() => {
+          state.heroTimer = null;
+          if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
+          state.heroPly = state.heroThinkPlyIdx + 1;
+          state.heroPhase = "idle";
+          state.heroThinkPlyIdx = -1;
+          state.heroThinkRevealed = 0;
+          state.heroThinkTyping = false;
+          renderHeroStage(state.payload);
+          scheduleHeroTick();
+        }, conclusionHold);
+        return;
+      }
+
+      // Phase 2: Idle (post-move hold, or opening start, or end-of-game hold before next showcase match)
+      const activePly = state.heroPly > 0 ? g.plies[state.heroPly - 1] : null;
+      if (state.heroPly >= totalPlies) {
+        state.heroTimer = setTimeout(() => {
+          state.heroTimer = null;
+          if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
+          resetHeroThinking();
+          state.heroMatchIdx = (state.heroMatchIdx + 1) % state.heroMatches.length;
+          state.heroPly = 0;
+          renderHeroMatchPills(state.payload);
+          renderHeroStage(state.payload);
+          scheduleHeroTick();
+        }, 4200);
+        return;
+      }
+
+      let postMoveDelay = Math.round(920 * spMult);
+      if (state.heroPly === 0) postMoveDelay = Math.round(320 * spMult);
+      else if (activePly && activePly.is_castling) postMoveDelay += Math.round(480 * spMult);
 
       state.heroTimer = setTimeout(() => {
         state.heroTimer = null;
         if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
-        if (state.heroPly >= totalPlies) {
-          state.heroMatchIdx = (state.heroMatchIdx + 1) % state.heroMatches.length;
-          state.heroPly = 0;
-          state.heroLastStreamKey = "";
-          renderHeroMatchPills(state.payload);
-        } else {
+        if (reduceMotion) {
           state.heroPly += 1;
+          renderHeroStage(state.payload);
+          scheduleHeroTick();
+          return;
         }
-        renderHeroStage(state.payload);
+        // Enter thinking phase for the upcoming move BEFORE moving the piece on the board!
+        state.heroPhase = "thinking";
+        state.heroThinkPlyIdx = state.heroPly;
+        state.heroThinkRevealed = 0;
+        state.heroThinkTyping = true;
+        const nextSide = g.plies[state.heroThinkPlyIdx].side;
+        const activeHost = document.getElementById(nextSide === "white" ? "hero-thought-white" : "hero-thought-black");
+        const otherHost = document.getElementById(nextSide === "white" ? "hero-thought-black" : "hero-thought-white");
+        if (otherHost) {
+          otherHost.classList.remove("active");
+          otherHost.classList.add("resting");
+        }
+        renderHeroThoughtCard(activeHost, entry, nextSide, traceDoc, state.payload);
         scheduleHeroTick();
-      }, delay);
+      }, postMoveDelay);
     }
 
     // Discover curated presets dynamically from dataset
@@ -4523,6 +4704,9 @@
             const hCur = hm ? (p.games || [])[hm.gameIdx] : null;
             if (hCur && hCur.file === entry.file) {
               renderHeroStage(p);
+              if (state.heroPlaying && state.heroTimer === null) {
+                scheduleHeroTick();
+              }
             }
           });
       }
@@ -4961,10 +5145,14 @@
       const prevPly = state.heroPly;
       state.heroMatches = buildHeroPlaylist(payload);
       if (isFirstLoad) {
+        resetHeroThinking();
         state.heroMatchIdx = 0;
-        state.heroPly = 1;
-        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion) {
+          state.heroPly = 1;
           state.heroPlaying = false;
+        } else {
+          state.heroPly = 0;
         }
       } else {
         state.heroMatchIdx = Math.min(prevMatchIdx, Math.max(0, state.heroMatches.length - 1));
@@ -5001,7 +5189,8 @@
       if (playBtn) {
         playBtn.addEventListener("click", () => {
           state.heroPlaying = !state.heroPlaying;
-          if (state.payload) renderHeroStage(state.payload);
+          playBtn.textContent = state.heroPlaying ? "Pause" : "Play";
+          updateHeroPauseUi();
           if (state.heroPlaying) scheduleHeroTick();
           else stopHeroTimer();
         });
@@ -5010,7 +5199,7 @@
         prevBtn.addEventListener("click", () => {
           if (!state.payload || !state.heroMatches.length) return;
           state.heroPlaying = false;
-          stopHeroTimer();
+          resetHeroThinking();
           state.heroPly = Math.max(0, state.heroPly - 1);
           renderHeroStage(state.payload);
         });
@@ -5019,7 +5208,7 @@
         nextBtn.addEventListener("click", () => {
           if (!state.payload || !state.heroMatches.length) return;
           state.heroPlaying = false;
-          stopHeroTimer();
+          resetHeroThinking();
           const m = state.heroMatches[state.heroMatchIdx] || state.heroMatches[0];
           const total = ((state.payload.games || [])[m.gameIdx]?.game.plies || []).length;
           state.heroPly = Math.min(total, state.heroPly + 1);
@@ -5029,9 +5218,9 @@
       if (skipBtn) {
         skipBtn.addEventListener("click", () => {
           if (!state.payload || !state.heroMatches.length) return;
+          resetHeroThinking();
           state.heroMatchIdx = (state.heroMatchIdx + 1) % state.heroMatches.length;
-          state.heroPly = 1;
-          state.heroLastStreamKey = "";
+          state.heroPly = 0;
           renderHeroMatchPills(state.payload);
           renderHeroStage(state.payload);
           if (state.heroPlaying) scheduleHeroTick();
