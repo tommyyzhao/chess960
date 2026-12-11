@@ -2428,7 +2428,6 @@
       heroVisible: true,
       heroTimer: null,
       heroSpeed: "1x",
-      heroHoverPaused: false,
       heroModalOpen: false,
       heroModalTargetPly: 0,
       heroStreamRaf: null,
@@ -3845,6 +3844,7 @@
       state.heroModalTargetPly = opts.plyNumber;
       stopHeroTimer();
       stopHeroStream();
+      updateHeroPauseUi();
       titleEl.textContent = opts.title;
       subEl.textContent = opts.subtitle;
       const cleaned = cleanThinkingDisplay(opts.rawText);
@@ -3862,7 +3862,8 @@
       if (!backdrop) return;
       backdrop.classList.remove("open");
       state.heroModalOpen = false;
-      if (state.heroPlaying && !state.heroHoverPaused && state.heroVisible) {
+      updateHeroPauseUi();
+      if (state.heroPlaying && state.heroVisible) {
         scheduleHeroTick();
       }
     }
@@ -3943,8 +3944,8 @@
       return svg;
     }
 
-    function updateHeroHoverUi() {
-      const paused = !state.heroPlaying || state.heroHoverPaused || state.heroModalOpen;
+    function updateHeroPauseUi() {
+      const paused = !state.heroPlaying || state.heroModalOpen;
       ["hero-thought-white", "hero-thought-black"].forEach((id) => {
         const node = document.getElementById(id);
         if (!node) return;
@@ -3960,7 +3961,7 @@
       const info = formatModel(rawName, kind);
       const latest = findLatestSideThought(g, traceDoc, side, state.heroPly);
       const isCurrent = Boolean(latest && latest.isCurrent);
-      const isPaused = !state.heroPlaying || state.heroHoverPaused || state.heroModalOpen;
+      const isPaused = !state.heroPlaying || state.heroModalOpen;
 
       host.className = `hero-thought-col side-${side} ${isCurrent ? "active" : "resting"}${isPaused ? " is-paused" : ""}`;
       host.innerHTML = "";
@@ -4170,7 +4171,7 @@
       if (playBtn) {
         playBtn.textContent = state.heroPlaying ? "Pause" : "Play";
       }
-      updateHeroHoverUi();
+      updateHeroPauseUi();
     }
 
     function stopHeroTimer() {
@@ -4182,7 +4183,7 @@
 
     function scheduleHeroTick() {
       stopHeroTimer();
-      if (!state.heroPlaying || !state.heroVisible || state.heroHoverPaused || state.heroModalOpen || !state.payload || !state.heroMatches.length) return;
+      if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload || !state.heroMatches.length) return;
       const match = state.heroMatches[state.heroMatchIdx] || state.heroMatches[0];
       const entry = (state.payload.games || [])[match.gameIdx];
       if (!entry) return;
@@ -4197,7 +4198,7 @@
 
       state.heroTimer = setTimeout(() => {
         state.heroTimer = null;
-        if (!state.heroPlaying || !state.heroVisible || state.heroHoverPaused || state.heroModalOpen || !state.payload) return;
+        if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
         if (state.heroPly >= totalPlies) {
           state.heroMatchIdx = (state.heroMatchIdx + 1) % state.heroMatches.length;
           state.heroPly = 0;
@@ -5047,47 +5048,10 @@
           document.querySelectorAll("#hero-speed-group .hero-speed-btn").forEach((b) => {
             b.classList.toggle("active", b === btn);
           });
-          if (state.heroPlaying && !state.heroHoverPaused && !state.heroModalOpen) {
+          if (state.heroPlaying && !state.heroModalOpen) {
             scheduleHeroTick();
           }
         });
-      });
-
-      // Hover-to-pause & press-to-pause on flanking speech bubble columns
-      ["hero-thought-white", "hero-thought-black"].forEach((id) => {
-        const col = document.getElementById(id);
-        if (!col) return;
-        const pauseOnInteract = () => {
-          state.heroHoverPaused = true;
-          stopHeroTimer();
-          updateHeroHoverUi();
-        };
-        const resumeAfterInteract = () => {
-          state.heroHoverPaused = false;
-          updateHeroHoverUi();
-          if (state.heroPlaying && !state.heroModalOpen && state.heroVisible) {
-            scheduleHeroTick();
-          }
-        };
-        col.addEventListener("mouseenter", pauseOnInteract);
-        col.addEventListener("mouseleave", resumeAfterInteract);
-        col.addEventListener("pointerdown", (ev) => {
-          if (ev.target && ev.target.closest(".thought-expand-icon")) return;
-          pauseOnInteract();
-        });
-        col.addEventListener("pointerup", (ev) => {
-          if (ev.pointerType === "touch") return; // On touch, stay paused until tapping Play or outside
-        });
-      });
-      // Tapping outside bubbles on touch resumes hover-pause cleanly
-      document.addEventListener("pointerdown", (ev) => {
-        if (!state.heroHoverPaused) return;
-        if (ev.target && (ev.target.closest("#hero-thought-white") || ev.target.closest("#hero-thought-black"))) return;
-        state.heroHoverPaused = false;
-        updateHeroHoverUi();
-        if (state.heroPlaying && !state.heroModalOpen && state.heroVisible) {
-          scheduleHeroTick();
-        }
       });
 
       // Full Thought Reader Modal controls
