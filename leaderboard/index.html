@@ -277,6 +277,8 @@
 
     /* Reticle-Framed Live Chess960 Match Centerpiece + Flanking iMessage Thought Threads */
     .hero-center {
+      position: relative;
+      z-index: 1;
       width: 100%;
       max-width: 1180px;
       margin: 10px auto 12px;
@@ -312,10 +314,30 @@
       padding: 20px 0 8px 4px;
     }
 
-    .hero-thought-col.active { opacity: 1; }
-    .hero-thought-col.resting { opacity: 0.72; }
-    .hero-thought-col:hover,
-    .hero-thought-col.is-paused { opacity: 1; }
+    /* Keep resting bubbles 100% opaque so hero perspective grid lines never bleed through text */
+    .hero-thought-col.active,
+    .hero-thought-col.resting { opacity: 1; }
+
+    .hero-thought-col.resting .thought-meta-strip {
+      opacity: 0.74;
+      transition: opacity 0.22s ease;
+    }
+
+    .hero-thought-col.resting:hover .thought-meta-strip,
+    .hero-thought-col.is-paused .thought-meta-strip {
+      opacity: 1;
+    }
+
+    .hero-thought-col.resting .thought-bubble {
+      color: var(--ink-2);
+      border-color: var(--rule);
+      box-shadow: 0 1px 6px rgba(17, 19, 24, 0.04);
+    }
+
+    .hero-thought-col.resting .thought-bubble strong,
+    .hero-thought-col.resting .thought-bubble .move-inline {
+      color: var(--ink-2);
+    }
 
     .thought-meta-strip {
       display: flex;
@@ -539,6 +561,51 @@
       box-shadow: 0 5px 18px rgba(37, 99, 235, 0.12);
     }
 
+    .thought-bubble strong,
+    .thought-modal-body strong,
+    .thinking-body strong {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .thought-bubble em,
+    .thought-modal-body em,
+    .thinking-body em {
+      font-style: italic;
+    }
+
+    .move-inline {
+      font-family: var(--mono);
+      font-size: 0.91em;
+      font-weight: 500;
+      white-space: nowrap;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: rgba(127, 140, 165, 0.13);
+      color: inherit;
+    }
+
+    .rich-p {
+      margin: 0 0 10px;
+    }
+    .rich-p:last-child {
+      margin-bottom: 0;
+    }
+
+    .rich-list {
+      margin: 0 0 10px;
+      padding-left: 18px;
+    }
+    .rich-list:last-child {
+      margin-bottom: 0;
+    }
+    .rich-list li {
+      margin-bottom: 5px;
+    }
+    .rich-list li:last-child {
+      margin-bottom: 0;
+    }
+
     .thought-bubble.is-empty {
       color: var(--ink-3);
       font-style: italic;
@@ -670,7 +737,6 @@
       font-size: 13.5px;
       line-height: 1.65;
       color: var(--ink-2);
-      white-space: pre-wrap;
       word-break: break-word;
     }
 
@@ -895,6 +961,26 @@
       width: 100%;
       aspect-ratio: 1 / 1;
       user-select: none;
+    }
+
+    .hero-arrow-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 4;
+      overflow: visible;
+    }
+
+    .board-arrow {
+      filter: drop-shadow(0 2px 4px rgba(13, 15, 20, 0.24));
+      animation: arrowPopIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes arrowPopIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
     }
 
     .hero-controls {
@@ -1816,7 +1902,6 @@
       font-size: 12.5px;
       line-height: 1.55;
       color: var(--ink-2);
-      white-space: pre-wrap;
       word-break: break-word;
       max-height: 240px;
       overflow-y: auto;
@@ -2185,6 +2270,7 @@
             <div class="hero-player" id="hero-black-bar"></div>
             <div class="hero-board-wrap">
               <div class="hero-board" id="hero-board" aria-label="Chess960 game replay"></div>
+              <svg class="hero-arrow-layer" id="hero-arrow-layer" viewBox="0 0 800 800" aria-hidden="true"></svg>
             </div>
             <div class="hero-player" id="hero-white-bar"></div>
           </div>
@@ -3808,8 +3894,154 @@
       }
     }
 
+    function normalizeLatexSpan(inner) {
+      let s = String(inner || "");
+      // Replace LaTeX ellipsis/arrows first so "\dots\text{cxd4}" never merges into "\dotscxd4"
+      s = s
+        .replace(/\\(?:dots|ldots|cdots)\b/g, "... ")
+        .replace(/\\(?:to|rightarrow|longrightarrow)\b/g, " → ")
+        .replace(/\\(?:implies|Rightarrow)\b/g, " ⇒ ")
+        .replace(/\\(?:leftarrow|longleftarrow)\b/g, " ← ")
+        .replace(/\\times\b/g, "×")
+        .replace(/\\(?:geq|ge)\b/g, "≥")
+        .replace(/\\(?:leq|le)\b/g, "≤")
+        .replace(/\\approx\b/g, "≈")
+        .replace(/\\pm\b/g, "±")
+        .replace(/\\#/g, "#")
+        .replace(/\\(?:left|right)\b/g, "")
+        .replace(/\\(?:qquad|quad|;|,|:)/g, " ")
+        .replace(/\\!/g, "");
+      // Iteratively unwrap \text{...}, \mathrm{...}, \mathbf{...}, plus unclosed LLM typos like "\text{gxf6"
+      for (let pass = 0; pass < 4; pass++) {
+        const next = s
+          .replace(/\\(?:text|mathrm|mathbf|textbf|textit|mathit|operatorname)\s*\{([^{}]*)\}/g, "$1")
+          .replace(/\\(?:text|mathrm|mathbf|textbf|textit|mathit|operatorname)\s*\{([^{}]*)$/g, "$1");
+        if (next === s) break;
+        s = next;
+      }
+      s = s
+        .replace(/[{}]/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      // Normalize move numbers: "3.d4" -> "3. d4", "3...Bb7" -> "3… Bb7"
+      s = s
+        .replace(/\b(\d+)\.\.\.\s*/g, "$1… ")
+        .replace(/\b(\d+)\.\s*([KQRBNOa-h])/g, "$1. $2")
+        .replace(/\s+([+#!?])/g, "$1")
+        .replace(/\s+/g, " ")
+        .trim();
+      return s;
+    }
+
+    function normalizeThinkingLatex(raw) {
+      let text = String(raw || "");
+      if (!text) return "";
+
+      // Display math $$...$$ and inline math $...$
+      text = text.replace(/\$\$([\s\S]+?)\$\$/g, (_, inner) => normalizeLatexSpan(inner));
+      text = text.replace(/\$([^$\n]+?)\$/g, (_, inner) => {
+        const clean = normalizeLatexSpan(inner);
+        if (!clean) return "";
+        // Render short move/square/line tokens as monospace inline code chips
+        const isChessOrShortToken =
+          clean.length <= 28 &&
+          /(?:[a-h][1-8]|O-O|0-0|^[KQRBN][a-h1-8x]|^\d+[.…])/.test(clean);
+        return isChessOrShortToken ? `\`${clean}\`` : clean;
+      });
+
+      // Clean any stray LaTeX macros outside $...$
+      for (let pass = 0; pass < 3; pass++) {
+        const next = text.replace(/\\(?:text|mathrm|mathbf|textbf|textit|operatorname)\s*\{([^{}]*)\}/g, "$1");
+        if (next === text) break;
+        text = next;
+      }
+      text = text
+        .replace(/\\(?:dots|ldots|cdots)\b/g, "…")
+        .replace(/\\(?:to|rightarrow)\b/g, "→")
+        .replace(/\\times\b/g, "×")
+        .replace(/\\#/g, "#")
+        .replace(/\\(?:quad|qquad)\b/g, " ")
+        .replace(/\\(?:left|right)\b/g, "");
+
+      // Tidy chess typography: "b8 - bishop" -> "b8-bishop", "3... Bb7" -> "3… Bb7"
+      text = text
+        .replace(/\b([a-h][1-8])\s*-\s*(bishop|knight|rook|queen|king|pawn|square|file|rank)\b/gi, "$1-$2")
+        .replace(/\b(\d+)\.\.\.\s*([KQRBNOa-h][a-h1-8xO-]*)/g, "$1… $2");
+
+      return text;
+    }
+
+    function stripInlineMarkup(text) {
+      return String(text || "")
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/(^|[^*\w])\*([^*\n]+?)\*(?!\w)/g, "$1$2")
+        .replace(/`([^`]+)`/g, "$1");
+    }
+
+    // XSS-safe inline rich renderer: `move` -> <code class="move-inline">, **bold** -> <strong>, *italic* -> <em>
+    function appendRichInline(parent, text) {
+      const s = String(text || "");
+      if (!s) return;
+      const re = /`([^`\n]+)`|\*\*([^*\n](?:[\s\S]*?[^*\n])?)\*\*|(?<![\w*])\*([^*\s][^*\n]*?)\*(?!\w)/g;
+      let lastIdx = 0;
+      let m;
+      while ((m = re.exec(s)) !== null) {
+        if (m.index > lastIdx) {
+          parent.appendChild(document.createTextNode(s.slice(lastIdx, m.index)));
+        }
+        if (m[1] !== undefined) {
+          const code = document.createElement("code");
+          code.className = "move-inline";
+          code.textContent = m[1];
+          parent.appendChild(code);
+        } else if (m[2] !== undefined) {
+          const strong = document.createElement("strong");
+          appendRichInline(strong, m[2]);
+          parent.appendChild(strong);
+        } else if (m[3] !== undefined) {
+          const em = document.createElement("em");
+          appendRichInline(em, m[3]);
+          parent.appendChild(em);
+        }
+        lastIdx = re.lastIndex;
+      }
+      if (lastIdx < s.length) {
+        parent.appendChild(document.createTextNode(s.slice(lastIdx)));
+      }
+    }
+
+    function renderRichTextInto(container, rawText) {
+      const norm = normalizeThinkingLatex(rawText).trim();
+      if (!norm) return;
+      const blocks = norm.split(/\r?\n\s*\r?\n+/).map((b) => b.trim()).filter(Boolean);
+      for (const block of blocks) {
+        const lines = block.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        const isBulletList = lines.length > 0 && lines.every((l) => /^[-*•]\s+/.test(l));
+        const isNumberList = lines.length > 1 && lines.every((l) => /^\d+\.\s+/.test(l));
+        if (isBulletList || isNumberList) {
+          const listEl = document.createElement(isNumberList ? "ol" : "ul");
+          listEl.className = "rich-list";
+          for (const line of lines) {
+            const li = document.createElement("li");
+            const itemText = isNumberList ? line.replace(/^\d+\.\s+/, "") : line.replace(/^[-*•]\s+/, "");
+            appendRichInline(li, itemText);
+            listEl.appendChild(li);
+          }
+          container.appendChild(listEl);
+        } else {
+          const pEl = document.createElement("p");
+          pEl.className = "rich-p";
+          lines.forEach((line, idx) => {
+            if (idx > 0) pEl.appendChild(document.createElement("br"));
+            appendRichInline(pEl, line.replace(/^#{1,4}\s+/, ""));
+          });
+          container.appendChild(pEl);
+        }
+      }
+    }
+
     function cleanThinkingDisplay(raw) {
-      const text = String(raw || "").trim();
+      const text = normalizeThinkingLatex(raw).trim();
       if (!text) return { title: "", body: "" };
       const lines = text.split(/\r?\n/);
       let title = "";
@@ -3817,21 +4049,356 @@
       const first = (lines[0] || "").trim();
       const boldMatch = first.match(/^\*\*(.+?)\*\*$/);
       const headingMatch = first.match(/^#{1,4}\s+(.+)$/);
-      if (boldMatch) {
-        title = boldMatch[1].replace(/`/g, "").trim();
+      if (boldMatch && boldMatch[1].length <= 120) {
+        title = stripInlineMarkup(boldMatch[1]).trim();
         startIdx = 1;
-      } else if (headingMatch) {
-        title = headingMatch[1].replace(/\*\*/g, "").replace(/`/g, "").trim();
+      } else if (headingMatch && headingMatch[1].length <= 120) {
+        title = stripInlineMarkup(headingMatch[1]).trim();
         startIdx = 1;
       }
-      const rest = lines
-        .slice(startIdx)
-        .join("\n")
-        .trim()
-        .replace(/\*\*(.+?)\*\*/g, "$1")
-        .replace(/`([^`]+)`/g, "$1")
-        .replace(/^#{1,4}\s+/gm, "");
+      const rest = lines.slice(startIdx).join("\n").trim();
       return { title, body: rest || title };
+    }
+
+    // ---- Board-validated live candidate-move arrow engine (for Hero chessboard) ----
+    function sqToRC(sq) {
+      if (!sq || sq.length !== 2) return null;
+      const c = sq.charCodeAt(0) - 97;
+      const r = 8 - Number(sq[1]);
+      if (c < 0 || c > 7 || r < 0 || r > 7 || Number.isNaN(r)) return null;
+      return { r, c };
+    }
+
+    function rcToSq(r, c) {
+      if (r < 0 || r > 7 || c < 0 || c > 7) return null;
+      return `${"abcdefgh"[c]}${8 - r}`;
+    }
+
+    function sqCenter(sq) {
+      const rc = sqToRC(sq);
+      if (!rc) return null;
+      return { x: rc.c * 100 + 50, y: rc.r * 100 + 50, r: rc.r, c: rc.c };
+    }
+
+    function pieceSide(ch) {
+      if (!ch) return null;
+      return ch === ch.toUpperCase() ? "white" : "black";
+    }
+
+    function pathClear(board, r1, c1, r2, c2) {
+      const dr = Math.sign(r2 - r1);
+      const dc = Math.sign(c2 - c1);
+      let r = r1 + dr;
+      let c = c1 + dc;
+      while (r !== r2 || c !== c2) {
+        if (board[r][c]) return false;
+        r += dr;
+        c += dc;
+      }
+      return true;
+    }
+
+    function canPieceReach(board, piece, fr, fc, tr, tc, isCapture) {
+      if (fr === tr && fc === tc) return false;
+      const side = pieceSide(piece);
+      const target = board[tr][tc];
+      if (target && pieceSide(target) === side) return false;
+      const type = piece.toUpperCase();
+      const dr = tr - fr;
+      const dc = tc - fc;
+      const adr = Math.abs(dr);
+      const adc = Math.abs(dc);
+
+      if (type === "N") return (adr === 2 && adc === 1) || (adr === 1 && adc === 2);
+      if (type === "B") return adr === adc && adr > 0 && pathClear(board, fr, fc, tr, tc);
+      if (type === "R") return (dr === 0 || dc === 0) && pathClear(board, fr, fc, tr, tc);
+      if (type === "Q") return (adr === adc || dr === 0 || dc === 0) && pathClear(board, fr, fc, tr, tc);
+      if (type === "K") return Math.max(adr, adc) === 1;
+      if (type === "P") {
+        const dir = side === "white" ? -1 : 1;
+        const startRank = side === "white" ? 6 : 1;
+        if (isCapture) {
+          if (dr !== dir || adc !== 1) return false;
+          if (target && pieceSide(target) !== side) return true;
+          // Allow en-passant capture square (rank 6 for white = row 2, rank 3 for black = row 5)
+          const epRow = side === "white" ? 2 : 5;
+          return !target && tr === epRow && board[fr][tc] === (side === "white" ? "p" : "P");
+        }
+        if (dc !== 0 || target) return false;
+        if (dr === dir) return true;
+        if (fr === startRank && dr === 2 * dir && !board[fr + dir][fc]) return true;
+        return false;
+      }
+      return false;
+    }
+
+    function resolveCastlingOnBoard(board, side, isQueenside) {
+      const rank = side === "white" ? 7 : 0;
+      const kChar = side === "white" ? "K" : "k";
+      const rChar = side === "white" ? "R" : "r";
+      let kc = -1;
+      for (let c = 0; c < 8; c++) {
+        if (board[rank][c] === kChar) { kc = c; break; }
+      }
+      if (kc < 0) return null;
+      const destC = isQueenside ? 2 : 6;
+      if (kc !== destC) {
+        return { from: rcToSq(rank, kc), to: rcToSq(rank, destC) };
+      }
+      // Chess960 edge case: king already sits on g1/c1; point to its castling rook
+      const step = isQueenside ? -1 : 1;
+      for (let c = kc + step; c >= 0 && c <= 7; c += step) {
+        if (board[rank][c] === rChar) return { from: rcToSq(rank, kc), to: rcToSq(rank, c) };
+      }
+      return null;
+    }
+
+    function resolveSanOnBoard(board, sanToken, side) {
+      const clean = String(sanToken || "").replace(/[+#!?]+$/g, "");
+      if (!clean) return null;
+      if (/^(?:O-O-O|0-0-0)$/.test(clean)) return resolveCastlingOnBoard(board, side, true);
+      if (/^(?:O-O|0-0)$/.test(clean)) return resolveCastlingOnBoard(board, side, false);
+
+      const m = clean.match(/^([KQRBN])?([a-h])?([1-8])?(x)?([a-h][1-8])(?:=[QRBN])?$/);
+      if (!m) return null;
+      const pieceLetter = m[1] || "P";
+      const disFile = m[2] || "";
+      const disRank = m[3] || "";
+      const isCapture = Boolean(m[4]);
+      const dest = sqToRC(m[5]);
+      if (!dest) return null;
+
+      const wantedChar = side === "white" ? pieceLetter : pieceLetter.toLowerCase();
+      const targetPiece = board[dest.r][dest.c];
+      if (targetPiece && pieceSide(targetPiece) === side) return null;
+      if (isCapture && !targetPiece && pieceLetter !== "P") return null;
+
+      const matches = [];
+      for (let r = 0; r < 8; r++) {
+        if (disRank && 8 - r !== Number(disRank)) continue;
+        for (let c = 0; c < 8; c++) {
+          if (disFile && "abcdefgh"[c] !== disFile) continue;
+          if (board[r][c] !== wantedChar) continue;
+          if (canPieceReach(board, wantedChar, r, c, dest.r, dest.c, isCapture)) {
+            matches.push({ from: rcToSq(r, c), to: m[5] });
+          }
+        }
+      }
+      if (matches.length === 1) return matches[0];
+      if (matches.length > 1) return matches[0];
+      return null;
+    }
+
+    function extractBubbleArrows(bubbleText, fen, activeSide, chosenUci, isFinalBubble) {
+      const board = parseFenBoard(fen);
+      const oppSide = activeSide === "white" ? "black" : "white";
+      const chosenKey = chosenUci && chosenUci.length >= 4 ? chosenUci.slice(0, 4).toLowerCase() : "";
+      const plain = stripInlineMarkup(normalizeThinkingLatex(bubbleText));
+
+      const found = new Map();
+      function addCandidate(from, to, role, order) {
+        if (!from || !to || from === to) return;
+        const key = `${from}${to}`;
+        // Highlight as emerald "chosen" on the final conclusion bubble; earlier mentions stay blue "candidate"
+        const finalRole = isFinalBubble && chosenKey && key === chosenKey ? "chosen" : role;
+        const prev = found.get(key);
+        if (!prev) {
+          found.set(key, { from, to, role: finalRole, order });
+        } else if (finalRole === "chosen" && prev.role !== "chosen") {
+          prev.role = "chosen";
+        }
+      }
+
+      // 1. Explicit UCI moves (e.g., f1g3, c2c4, e2e4)
+      const uciRe = /\b([a-h][1-8])([a-h][1-8])([qrbn])?\b/g;
+      let m;
+      while ((m = uciRe.exec(plain)) !== null) {
+        const from = m[1];
+        const to = m[2];
+        const rc = sqToRC(from);
+        if (!rc || !board[rc.r][rc.c]) continue;
+        const side = pieceSide(board[rc.r][rc.c]);
+        addCandidate(from, to, side === activeSide ? "candidate" : "threat", m.index);
+      }
+
+      // 2. Castling mentions (O-O / O-O-O)
+      const castleRe = /(?:(\d+)(\.\.\.|…|\.)\s*)?\b(O-O-O|O-O|0-0-0|0-0)\b/g;
+      while ((m = castleRe.exec(plain)) !== null) {
+        const sep = m[2] || "";
+        const tok = m[3];
+        const prefSide = sep === "..." || sep === "…" ? "black" : sep === "." ? "white" : activeSide;
+        let res = resolveSanOnBoard(board, tok, prefSide);
+        let usedSide = prefSide;
+        if (!res && !sep) {
+          res = resolveSanOnBoard(board, tok, oppSide);
+          usedSide = oppSide;
+        }
+        if (res) addCandidate(res.from, res.to, usedSide === activeSide ? "candidate" : "threat", m.index);
+      }
+
+      // 3. Piece SAN (Nf3, Qxe4, Bb7, Rhd1, etc.)
+      const pieceSanRe = /(?:(\d+)(\.\.\.|…|\.)\s*)?\b([KQRBN][a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?[+#!?]*)(?![a-zA-Z0-9])/g;
+      while ((m = pieceSanRe.exec(plain)) !== null) {
+        const sep = m[2] || "";
+        const tok = m[3];
+        const prefSide = sep === "..." || sep === "…" ? "black" : sep === "." ? "white" : activeSide;
+        let res = resolveSanOnBoard(board, tok, prefSide);
+        let usedSide = prefSide;
+        if (!res && !sep) {
+          res = resolveSanOnBoard(board, tok, oppSide);
+          usedSide = oppSide;
+        }
+        if (res) addCandidate(res.from, res.to, usedSide === activeSide ? "candidate" : "threat", m.index);
+      }
+
+      // 4. Pawn captures (cxd4, exd5, fxe6+)
+      const pawnCapRe = /(?:(\d+)(\.\.\.|…|\.)\s*)?\b([a-h]x[a-h][1-8](?:=[QRBN])?[+#!?]*)(?![a-zA-Z0-9])/g;
+      while ((m = pawnCapRe.exec(plain)) !== null) {
+        const sep = m[2] || "";
+        const tok = m[3];
+        const prefSide = sep === "..." || sep === "…" ? "black" : sep === "." ? "white" : activeSide;
+        let res = resolveSanOnBoard(board, tok, prefSide);
+        let usedSide = prefSide;
+        if (!res && !sep) {
+          res = resolveSanOnBoard(board, tok, oppSide);
+          usedSide = oppSide;
+        }
+        if (res) addCandidate(res.from, res.to, usedSide === activeSide ? "candidate" : "threat", m.index);
+      }
+
+      // 5. Pawn pushes (d4, 3. d4, 4… e5, etc.) with strict bare-square false-positive guard
+      const pawnPushRe = /(?:(\d+)(\.\.\.|…|\.)\s*)?\b([a-h][2-7](?:=[QRBN])?[+#!?]*)(?![a-zA-Z0-9])/g;
+      const beforeSqGuard = /\b(?:on|at|from|the|square|squares|file|rank|corner|diagonal|king|queen|rook|bishop|knight|pawn|bishops|knights|rooks|pawns)\s+(?:the\s+)?$/i;
+      const afterSqGuard = /^\s*[-–—]\s*(?:bishop|knight|rook|queen|king|pawn|square|file|rank)\b/i;
+      while ((m = pawnPushRe.exec(plain)) !== null) {
+        const hasMoveNum = Boolean(m[1]);
+        const sep = m[2] || "";
+        const tok = m[3];
+        if (!hasMoveNum) {
+          const before = plain.slice(Math.max(0, m.index - 28), m.index);
+          const after = plain.slice(m.index + m[0].length, m.index + m[0].length + 24);
+          if (beforeSqGuard.test(before) || afterSqGuard.test(after)) continue;
+        }
+        const prefSide = sep === "..." || sep === "…" ? "black" : sep === "." ? "white" : activeSide;
+        let res = resolveSanOnBoard(board, tok, prefSide);
+        let usedSide = prefSide;
+        if (!res && !sep) {
+          res = resolveSanOnBoard(board, tok, oppSide);
+          usedSide = oppSide;
+        }
+        if (res) addCandidate(res.from, res.to, usedSide === activeSide ? "candidate" : "threat", m.index);
+      }
+
+      // Guarantee the chosen move arrow is shown on the final conclusion bubble
+      if (isFinalBubble && chosenKey.length === 4) {
+        const cFrom = chosenKey.slice(0, 2);
+        const cTo = chosenKey.slice(2, 4);
+        const rc = sqToRC(cFrom);
+        if (rc && board[rc.r][rc.c]) {
+          addCandidate(cFrom, cTo, "chosen", -1);
+        }
+      }
+
+      const rankWeight = { chosen: 0, candidate: 1, threat: 2 };
+      const sorted = Array.from(found.values()).sort((a, b) => {
+        if (rankWeight[a.role] !== rankWeight[b.role]) return rankWeight[a.role] - rankWeight[b.role];
+        return a.order - b.order;
+      });
+      return sorted.slice(0, 3);
+    }
+
+    function renderHeroArrows(arrows) {
+      const layer = document.getElementById("hero-arrow-layer");
+      if (!layer) return;
+      const list = Array.isArray(arrows) ? arrows : [];
+      const sig = list.map((a) => `${a.from}${a.to}:${a.role}`).join("|");
+      if (layer.dataset.arrowKey === sig) return;
+      layer.dataset.arrowKey = sig;
+      layer.innerHTML = "";
+      if (!list.length) return;
+
+      const palette = {
+        candidate: { fill: "rgba(37, 99, 235, 0.78)", stroke: "rgba(37, 99, 235, 0.78)" },
+        threat: { fill: "rgba(220, 38, 38, 0.74)", stroke: "rgba(220, 38, 38, 0.74)" },
+        chosen: { fill: "rgba(22, 163, 74, 0.88)", stroke: "rgba(22, 163, 74, 0.88)" },
+      };
+
+      for (const a of list) {
+        const p1 = sqCenter(a.from);
+        const p2 = sqCenter(a.to);
+        if (!p1 || !p2) continue;
+        const col = palette[a.role] || palette.candidate;
+        const isKnight =
+          (Math.abs(p2.r - p1.r) === 2 && Math.abs(p2.c - p1.c) === 1) ||
+          (Math.abs(p2.r - p1.r) === 1 && Math.abs(p2.c - p1.c) === 2);
+
+        const g = svgEl("g", { class: "board-arrow" });
+        const headLen = 30;
+        const headHalfW = 19;
+        const shaftW = a.role === "chosen" ? 16 : 13;
+
+        let tipX, tipY, ux, uy, pathD;
+        if (isKnight) {
+          // L-shaped broadcast knight arrow: long leg first, short leg into destination
+          const longVertical = Math.abs(p2.r - p1.r) === 2;
+          const midX = longVertical ? p1.x : p2.x;
+          const midY = longVertical ? p2.y : p1.y;
+          const dx1 = midX - p1.x;
+          const dy1 = midY - p1.y;
+          const len1 = Math.hypot(dx1, dy1) || 1;
+          const startX = p1.x + (dx1 / len1) * 20;
+          const startY = p1.y + (dy1 / len1) * 20;
+
+          const dx2 = p2.x - midX;
+          const dy2 = p2.y - midY;
+          const len2 = Math.hypot(dx2, dy2) || 1;
+          ux = dx2 / len2;
+          uy = dy2 / len2;
+          tipX = p2.x - ux * 10;
+          tipY = p2.y - uy * 10;
+          const shaftEndX = tipX - ux * (headLen - 4);
+          const shaftEndY = tipY - uy * (headLen - 4);
+          pathD = `M ${startX.toFixed(1)} ${startY.toFixed(1)} L ${midX.toFixed(1)} ${midY.toFixed(1)} L ${shaftEndX.toFixed(1)} ${shaftEndY.toFixed(1)}`;
+        } else {
+          const dx = p2.x - p1.x;
+          const dy = p2.y - p1.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          ux = dx / dist;
+          uy = dy / dist;
+          const startOffset = Math.min(24, dist * 0.22);
+          const startX = p1.x + ux * startOffset;
+          const startY = p1.y + uy * startOffset;
+          tipX = p2.x - ux * 10;
+          tipY = p2.y - uy * 10;
+          const shaftEndX = tipX - ux * (headLen - 4);
+          const shaftEndY = tipY - uy * (headLen - 4);
+          pathD = `M ${startX.toFixed(1)} ${startY.toFixed(1)} L ${shaftEndX.toFixed(1)} ${shaftEndY.toFixed(1)}`;
+        }
+
+        const baseX = tipX - ux * headLen;
+        const baseY = tipY - uy * headLen;
+        const px = -uy;
+        const py = ux;
+        const pts = [
+          `${tipX.toFixed(1)},${tipY.toFixed(1)}`,
+          `${(baseX + px * headHalfW).toFixed(1)},${(baseY + py * headHalfW).toFixed(1)}`,
+          `${(baseX - px * headHalfW).toFixed(1)},${(baseY - py * headHalfW).toFixed(1)}`,
+        ].join(" ");
+
+        g.appendChild(svgEl("path", {
+          d: pathD,
+          fill: "none",
+          stroke: col.stroke,
+          "stroke-width": shaftW,
+          "stroke-linecap": "round",
+          "stroke-linejoin": "round",
+        }));
+        g.appendChild(svgEl("polygon", {
+          points: pts,
+          fill: col.fill,
+        }));
+        layer.appendChild(g);
+      }
     }
 
     function lookupPlyThought(g, traceDoc, plyIdx) {
@@ -3887,6 +4454,7 @@
       state.heroThinkTotal = 0;
       state.heroThinkTyping = false;
       state.heroLastStreamKey = "";
+      renderHeroArrows([]);
     }
 
     function openThoughtModal(opts) {
@@ -3907,7 +4475,7 @@
       if (cleaned.title && cleaned.title !== cleaned.body) {
         bodyEl.appendChild(el("span", { class: "hero-thought-headline" }, cleaned.title));
       }
-      bodyEl.appendChild(document.createTextNode(cleaned.body));
+      renderRichTextInto(bodyEl, cleaned.body);
       bodyEl.scrollTop = 0;
       backdrop.classList.add("open");
     }
@@ -3923,8 +4491,28 @@
       }
     }
 
+    function splitSentencesSafe(text) {
+      const tokens = String(text || "").split(/\s+/).filter(Boolean);
+      const sents = [];
+      let cur = [];
+      for (let i = 0; i < tokens.length; i++) {
+        const tok = tokens[i];
+        cur.push(tok);
+        const endsPunct = /[.!?]["”')\]]*$/.test(tok);
+        // Never break on chess move numbers like "3." or "12." or "3..."
+        const isMoveNum = /^\*{0,2}`?\d+\.(?:\.\.)?$/.test(tok);
+        const isAbbrev = /^(?:e\.g\.|i\.e\.|vs\.|etc\.|Fig\.|Pos\.)$/i.test(tok);
+        if (endsPunct && !isMoveNum && !isAbbrev) {
+          sents.push(cur.join(" "));
+          cur = [];
+        }
+      }
+      if (cur.length) sents.push(cur.join(" "));
+      return sents;
+    }
+
     function splitThoughtIntoBubbles(raw) {
-      const text = String(raw || "").trim();
+      const text = normalizeThinkingLatex(raw).trim();
       if (!text) return { caption: "", bubbles: [] };
       const rawParas = text.split(/\r?\n\s*\r?\n+/).map((p) => p.trim()).filter(Boolean);
       let caption = "";
@@ -3934,35 +4522,39 @@
         const boldOnly = first.match(/^\*\*(.+?)\*\*$/);
         const headOnly = first.match(/^#{1,4}\s+(.+)$/);
         if (boldOnly && boldOnly[1].length <= 100) {
-          caption = boldOnly[1].replace(/`/g, "").trim();
+          caption = stripInlineMarkup(boldOnly[1]).trim();
           startIdx = 1;
         } else if (headOnly && headOnly[1].length <= 100) {
-          caption = headOnly[1].replace(/\*\*/g, "").replace(/`/g, "").trim();
+          caption = stripInlineMarkup(headOnly[1]).trim();
           startIdx = 1;
         }
       }
 
-      let chunks = rawParas.slice(startIdx);
-      if (chunks.length === 1 && chunks[0].includes("\n")) {
-        const byLine = chunks[0].split(/\r?\n+/).map((s) => s.trim()).filter(Boolean);
-        if (byLine.length > 1) chunks = byLine;
+      // Split bulleted / numbered candidate-move lists into crisp individual bubbles
+      const chunks = [];
+      for (const para of rawParas.slice(startIdx)) {
+        const lines = para.split(/\r?\n+/).map((s) => s.trim()).filter(Boolean);
+        const hasListLines = lines.length > 1 && lines.some((l) => /^(?:[-*•]|\d+\.)\s+/.test(l));
+        if (hasListLines || (rawParas.length - startIdx === 1 && lines.length > 1)) {
+          for (const l of lines) chunks.push(l);
+        } else {
+          chunks.push(para);
+        }
       }
 
       const bubbles = [];
       for (const rawChunk of chunks) {
         const cleaned = rawChunk
-          .replace(/\*\*(.+?)\*\*/g, "$1")
-          .replace(/`([^`]+)`/g, "$1")
           .replace(/^#{1,4}\s+/gm, "")
-          .replace(/^\s*[-*]\s+/gm, "")
+          .replace(/^\s*[-*•]\s+/gm, "")
           .replace(/\s*\n\s*/g, " ")
           .trim();
         if (!cleaned) continue;
         if (cleaned.length <= 340) {
           bubbles.push(cleaned);
         } else {
-          // Break long single-paragraph blocks cleanly on sentence boundaries for iMessage scannability
-          const sents = cleaned.split(/(?<=[.!?])\s+/).filter(Boolean);
+          // Break long single-paragraph blocks cleanly on sentence boundaries without breaking "3. d4"
+          const sents = splitSentencesSafe(cleaned);
           let cur = "";
           for (const s of sents) {
             if (cur && (cur.length + 1 + s.length) > 260) {
@@ -4080,7 +4672,8 @@
       }
 
       function buildBubbleNode(para, idx) {
-        const bubble = el("div", { class: "thought-bubble", "data-bidx": String(idx) }, para);
+        const bubble = el("div", { class: "thought-bubble", "data-bidx": String(idx) });
+        appendRichInline(bubble, para);
         bubble.addEventListener("dblclick", openFullForLatest);
         return bubble;
       }
@@ -4287,6 +4880,10 @@
         }
       }
 
+      if (state.heroPhase !== "thinking") {
+        renderHeroArrows([]);
+      }
+
       const resStr = g.winner === "white" ? "1–0" : g.winner === "black" ? "0–1" : "½–½";
       const reasonClean = (g.reason || "").replace(/_/g, " ");
 
@@ -4322,18 +4919,20 @@
     }
 
     function computeBubbleDelayMs(nextIdx, totalN, paraText, speed) {
-      const spMult = speed === "read" ? 1.55 : speed === "2x" ? 0.46 : 1.0;
-      const jitter = 0.78 + Math.random() * 0.44; // +-22% organic jitter
+      const spMult = speed === "read" ? 1.55 : speed === "2x" ? 0.45 : 1.0;
+      const jitter = 0.85 + Math.random() * 0.30; // +-15% organic jitter
       if (nextIdx === 0) {
         // Initial typing indicator beat before bubble #1 pops in
-        return Math.round(440 * spMult * jitter);
+        return Math.round(780 * spMult * jitter);
       }
-      // For long traces (> 6 bubbles), burst early setup paragraphs briskly, then slow down for the final 3
-      if (totalN > 6 && nextIdx < totalN - 3) {
-        return Math.round(105 * spMult * jitter);
+      // For very long traces (> 8 bubbles), briskly pace early setup bubbles, then slow down to readable pace
+      if (totalN > 8 && nextIdx < totalN - 4) {
+        return Math.round(340 * spMult * jitter);
       }
-      const lenBonus = Math.min(240, String(paraText || "").length * 0.72);
-      return Math.round((360 + lenBonus) * spMult * jitter);
+      // Comfortable human reading pace: ~1.1s-1.8s at 1x, ~1.75s-2.65s at Read, ~0.48s-0.82s at 2x
+      const charCount = stripInlineMarkup(paraText).length;
+      const lenBonus = Math.min(720, charCount * 2.6);
+      return Math.round((1080 + lenBonus) * spMult * jitter);
     }
 
     function scheduleHeroTick() {
@@ -4346,7 +4945,7 @@
       const totalPlies = g.plies.length;
       const traceDoc = ensureGameTraceLoaded(entry, state.payload);
       const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const spMult = state.heroSpeed === "read" ? 1.5 : state.heroSpeed === "2x" ? 0.48 : 1.0;
+      const spMult = state.heroSpeed === "read" ? 1.48 : state.heroSpeed === "2x" ? 0.46 : 1.0;
 
       // Phase 1: Actively thinking through the upcoming move bubble-by-bubble before executing it
       if (state.heroPhase === "thinking" && state.heroThinkPlyIdx >= 0 && state.heroThinkPlyIdx < totalPlies) {
@@ -4360,7 +4959,7 @@
 
         if (n === 0 || reduceMotion) {
           // No thinking text on this ply (or reduced motion): commit the move after a brief beat
-          const delay = Math.round(520 * spMult);
+          const delay = Math.round(720 * spMult);
           state.heroTimer = setTimeout(() => {
             state.heroTimer = null;
             if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
@@ -4386,13 +4985,25 @@
             const side = g.plies[state.heroThinkPlyIdx].side;
             const host = document.getElementById(side === "white" ? "hero-thought-white" : "hero-thought-black");
             renderHeroThoughtCard(host, entry, side, traceDoc, state.payload, { justRevealed: true });
+
+            // Draw board-validated candidate / threat / chosen arrows for the newly revealed bubble
+            const curFen = state.heroPly > 0 ? g.plies[state.heroPly - 1].fen_after : g.start_fen;
+            const arrows = extractBubbleArrows(
+              parsed.bubbles[nextIdx],
+              curFen,
+              side,
+              upcoming && upcoming.plyRec ? upcoming.plyRec.uci : "",
+              state.heroThinkRevealed >= n
+            );
+            renderHeroArrows(arrows);
+
             scheduleHeroTick();
           }, delay);
           return;
         }
 
-        // All bubbles (ending with the conclusion) are visible — brief reading beat, then play the move!
-        const conclusionHold = Math.round(640 * spMult * (0.88 + Math.random() * 0.24));
+        // All bubbles (ending with the conclusion) are visible — human reading beat + lock-in arrow, then move!
+        const conclusionHold = Math.round(1350 * spMult * (0.9 + Math.random() * 0.2));
         state.heroTimer = setTimeout(() => {
           state.heroTimer = null;
           if (!state.heroPlaying || !state.heroVisible || state.heroModalOpen || !state.payload) return;
@@ -4419,13 +5030,13 @@
           renderHeroMatchPills(state.payload);
           renderHeroStage(state.payload);
           scheduleHeroTick();
-        }, 4200);
+        }, 4600);
         return;
       }
 
-      let postMoveDelay = Math.round(920 * spMult);
-      if (state.heroPly === 0) postMoveDelay = Math.round(320 * spMult);
-      else if (activePly && activePly.is_castling) postMoveDelay += Math.round(480 * spMult);
+      let postMoveDelay = Math.round(1450 * spMult);
+      if (state.heroPly === 0) postMoveDelay = Math.round(520 * spMult);
+      else if (activePly && activePly.is_castling) postMoveDelay += Math.round(550 * spMult);
 
       state.heroTimer = setTimeout(() => {
         state.heroTimer = null;
@@ -4441,6 +5052,7 @@
         state.heroThinkPlyIdx = state.heroPly;
         state.heroThinkRevealed = 0;
         state.heroThinkTyping = true;
+        renderHeroArrows([]);
         const nextSide = g.plies[state.heroThinkPlyIdx].side;
         const activeHost = document.getElementById(nextSide === "white" ? "hero-thought-white" : "hero-thought-black");
         const otherHost = document.getElementById(nextSide === "white" ? "hero-thought-black" : "hero-thought-white");
@@ -4800,7 +5412,7 @@
               el("span", {}, `${modelLabel} vs ${oppLabel} · ${moveNo}${sideDot} ${r.san || ""}`),
               el("span", { style: "color:var(--ink-3)" }, `${kind}${rtok > 0 ? ` · ${rtok} tok` : ""}`),
             ]),
-            el("div", { class: "dolt-hit-snippet" }, `${String(r.snippet || "").trim()}${String(r.snippet || "").length >= 320 ? "…" : ""}`),
+            el("div", { class: "dolt-hit-snippet" }, `${stripInlineMarkup(normalizeThinkingLatex(String(r.snippet || "").trim()))}${String(r.snippet || "").length >= 320 ? "…" : ""}`),
           ]);
           btn.addEventListener("click", () => {
             const idx = games.findIndex((e) => e.file === r.game_file);
@@ -5011,13 +5623,15 @@
               const kindLabel = thKind === "raw_cot" ? "raw CoT" : "summary";
               const rTok = (thRec && thRec.reasoning_tokens) || step.reasoning_tokens || 0;
               const tokNote = rTok > 0 ? ` · ${fmtTok(rTok)} tok` : "";
+              const thBodyEl = el("div", { class: "thinking-body" });
+              renderRichTextInto(thBodyEl, thText.trim());
               lines.appendChild(el("details", { class: "thinking-disclosure", open: "" }, [
                 el("summary", {}, [
                   "Thinking",
                   el("span", { class: "thinking-kind-tag" }, kindLabel),
                   tokNote ? el("span", { style: "color:var(--ink-3);" }, tokNote) : null,
                 ]),
-                el("div", { class: "thinking-body" }, thText.trim()),
+                thBodyEl,
               ]));
             } else if (entry.has_thinking && state.tracePending.has(entry.file)) {
               lines.appendChild(el("div", {
