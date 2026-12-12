@@ -27,7 +27,8 @@ jobs:
       - name: Assemble static site
         run: |
           mkdir -p _site/dataset
-          cp leaderboard/index.html leaderboard/data.json leaderboard/data.js _site/
+          python3 scripts/build_traces_index.py
+          cp leaderboard/index.html leaderboard/data.json leaderboard/data.js leaderboard/traces_index.json _site/
           if [ -d leaderboard/traces ]; then cp -r leaderboard/traces _site/traces; fi
           cp results/games_v3.jsonl results/games.jsonl results/plies.jsonl results/manifest.json results/positions.json _site/dataset/
           cp results/calibration/anchors.json results/calibration/anchors_10000n.json _site/dataset/

@@ -63,6 +63,10 @@ function _handle_request(req: baml.http.ServerRequest) -> baml.http.Response thr
             _serve_file(`${LEADERBOARD_DIR}/index.html`, "text/html; charset=utf-8"),
         "/data.json" | "/api/data.json" => _serve_live_payload(false),
         "/data.js" => _serve_live_payload(true),
+        "/traces_index.json" => _serve_file(
+            `${LEADERBOARD_DIR}/traces_index.json`,
+            "application/json; charset=utf-8",
+        ),
         "/dataset/games.jsonl" => _serve_file(
             `${root.eval.RESULTS_DIR}/games.jsonl`,
             "application/x-ndjson; charset=utf-8",
