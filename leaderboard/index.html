@@ -485,10 +485,15 @@
 
     .thought-topic-caption {
       font-family: var(--mono);
-      font-size: 10px;
-      color: var(--ink-3);
-      padding: 0 6px 5px;
-      max-width: 96%;
+      font-size: 10.5px;
+      color: var(--ink-2);
+      opacity: 0.86;
+      padding: 0 12px 4px;
+      line-height: 1.35;
+    }
+
+    .hero-thought-col.resting .thought-topic-caption {
+      opacity: 0.62;
     }
 
     .hero-thought-col.side-white .thought-topic-caption { text-align: right; }
@@ -561,6 +566,11 @@
       box-shadow: 0 5px 18px rgba(37, 99, 235, 0.12);
     }
 
+    .hero-thought-col.active .thought-bubble.is-latest.is-decision {
+      border-color: rgba(22, 163, 74, 0.72);
+      box-shadow: 0 5px 18px rgba(22, 163, 74, 0.16);
+    }
+
     .thought-bubble strong,
     .thought-modal-body strong,
     .thinking-body strong {
@@ -583,6 +593,187 @@
       border-radius: 4px;
       background: rgba(127, 140, 165, 0.13);
       color: inherit;
+    }
+
+    .move-inline.is-wrap {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      padding: 1px 5px;
+    }
+
+    .move-inline.is-move-interactive {
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .move-inline.is-move-interactive:hover,
+    .move-inline.is-move-interactive:focus-visible {
+      background: var(--accent-wash);
+      color: var(--accent);
+      outline: none;
+    }
+
+    .move-inline.is-variation {
+      cursor: pointer;
+      text-decoration: underline dotted rgba(37, 99, 235, 0.55);
+      text-underline-offset: 2px;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .move-inline.is-variation:hover,
+    .move-inline.is-variation:focus-visible {
+      background: var(--accent-wash);
+      color: var(--accent);
+      outline: none;
+    }
+
+    .uci-gloss {
+      margin-left: 4px;
+      padding-left: 4px;
+      border-left: 1px solid rgba(127, 140, 165, 0.42);
+      opacity: 0.74;
+      font-weight: 400;
+      font-size: 0.92em;
+    }
+
+    .fen-chip {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--mono);
+      font-size: 0.84em;
+      font-weight: 500;
+      line-height: 1.3;
+      padding: 1px 6px;
+      margin: 0 1px;
+      border-radius: 5px;
+      border: 1px solid var(--rule);
+      background: var(--bg-subtle);
+      color: var(--ink-2);
+      cursor: pointer;
+      vertical-align: baseline;
+      white-space: nowrap;
+      transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+
+    .fen-chip:hover,
+    .fen-chip:focus-visible {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-wash);
+      outline: none;
+    }
+
+    .fen-chip.is-diff {
+      border-color: rgba(217, 119, 6, 0.52);
+      background: rgba(245, 158, 11, 0.13);
+      color: #B45309;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .fen-chip.is-diff {
+        color: #FBBF24;
+      }
+    }
+
+    :root[data-theme="dark"] .fen-chip.is-diff {
+      color: #FBBF24;
+    }
+
+    /* Floating lightweight mini-board popover (for FEN pills, mental-board diffs, and calculated variations) */
+    .mini-board-popover {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 320;
+      width: 204px;
+      padding: 9px;
+      border-radius: 10px;
+      background: var(--surface-solid);
+      border: 1px solid var(--rule);
+      box-shadow: 0 14px 36px rgba(13, 15, 20, 0.30);
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    .mini-board-popover.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .mini-board-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--ink);
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mini-board-head.is-diff {
+      color: #D97706;
+    }
+
+    .mini-board-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: 184px;
+      height: 184px;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(17, 19, 24, 0.18);
+    }
+
+    .mini-sq {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-sq.light { background: var(--sq-light); }
+    .mini-sq.dark { background: var(--sq-dark); }
+    .mini-sq.light.is-hi { background: var(--sq-hi); }
+    .mini-sq.dark.is-hi { background: var(--sq-hi-dark); }
+    .mini-sq.is-diff {
+      box-shadow: inset 0 0 0 2px #F59E0B;
+    }
+    .mini-sq.is-diff::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(245, 158, 11, 0.28);
+      pointer-events: none;
+    }
+
+    .mini-sq svg {
+      width: 92%;
+      height: 92%;
+      display: block;
+    }
+
+    .mini-board-foot {
+      margin-top: 6px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      line-height: 1.38;
+      color: var(--ink-3);
+      overflow-wrap: anywhere;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
     }
 
     .rich-p {
@@ -2315,6 +2506,8 @@
       </div>
     </div>
 
+    <div class="mini-board-popover" id="mini-board-popover" role="tooltip" aria-hidden="true"></div>
+
     <a class="hero-scroll-cue" href="#rankings" id="hero-scroll-cue">
       <span>Leaderboard</span>
       <span aria-hidden="true">↓</span>
@@ -2549,6 +2742,8 @@
       heroThinkRevealed: 0,
       heroThinkTotal: 0,
       heroThinkTyping: false,
+      heroBaseArrows: [],
+      popoverHideTimer: null,
       traceCache: new Map(),
       tracePending: new Set(),
     };
@@ -3674,7 +3869,7 @@
       host.appendChild(svg);
     }
 
-    // FEN parser for Chess960 board
+    // FEN parser for Chess960 board (safely pads/clamps to 8x8 even for malformed/hallucinated FENs)
     function parseFenBoard(fen) {
       const board = [];
       const rows = (fen || "").split(" ")[0].split("/");
@@ -3687,7 +3882,8 @@
             row.push(ch);
           }
         }
-        board.push(row);
+        while (row.length < 8) row.push("");
+        board.push(row.slice(0, 8));
       }
       return board;
     }
@@ -3968,7 +4164,305 @@
         .replace(/\b([a-h][1-8])\s*-\s*(bishop|knight|rook|queen|king|pawn|square|file|rank)\b/gi, "$1-$2")
         .replace(/\b(\d+)\.\.\.\s*([KQRBNOa-h][a-h1-8xO-]*)/g, "$1… $2");
 
+      // Wrap any bare (un-backticked) FEN strings in backticks while leaving already-backticked spans untouched
+      text = text.replace(
+        /`[^`\n]+`|\b([rnbqkpRNBQKP1-8]{1,8}(?:\/[rnbqkpRNBQKP1-8]{1,8}){7}(?:\s+[wb]\s+[KQkqA-Ha-h-]+\s+[a-h36-]+(?:\s+\d+\s+\d+)?)?)/g,
+        (full, bareFen) => (bareFen ? `\`${bareFen}\`` : full)
+      );
+
       return text;
+    }
+
+    const FEN_TOKEN_RE = /^([rnbqkpRNBQKP1-8]{1,8}(?:\/[rnbqkpRNBQKP1-8]{1,8}){7})(?:\s+[wb]\s+[KQkqA-Ha-h-]+\s+[a-h36-]+(?:\s+\d+\s+\d+)?)?$/;
+
+    function diffBoards(boardA, boardB) {
+      const diffs = new Set();
+      if (!boardA || !boardB) return diffs;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if ((boardA[r]?.[c] || "") !== (boardB[r]?.[c] || "")) {
+            diffs.add(rcToSq(r, c));
+          }
+        }
+      }
+      return diffs;
+    }
+
+    function uciToSanOnBoard(board, uciStr) {
+      const m = String(uciStr || "").trim().match(/^([a-h][1-8])([a-h][1-8])([qrbn])?$/i);
+      if (!m || !board) return null;
+      const from = m[1].toLowerCase();
+      const to = m[2].toLowerCase();
+      const promo = m[3] ? m[3].toUpperCase() : "";
+      const f = sqToRC(from);
+      const t = sqToRC(to);
+      if (!f || !t) return null;
+      const piece = board[f.r]?.[f.c];
+      if (!piece) return null;
+      const side = pieceSide(piece);
+      const type = piece.toUpperCase();
+      const target = board[t.r]?.[t.c] || "";
+
+      // Chess960 castling (king captures own rook) or standard 2-square king castling
+      if (type === "K") {
+        if ((target && pieceSide(target) === side && target.toUpperCase() === "R") || Math.abs(t.c - f.c) >= 2) {
+          return t.c > f.c ? "O-O" : "O-O-O";
+        }
+      }
+      if (target && pieceSide(target) === side) return null;
+
+      const isCapture = Boolean(target) || (type === "P" && f.c !== t.c);
+      if (type === "P") {
+        return `${isCapture ? from[0] + "x" : ""}${to}${promo ? "=" + promo : ""}`;
+      }
+      // Minimal disambiguation if another friendly piece of the same type can reach dest
+      const peers = [];
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          if (r === f.r && c === f.c) continue;
+          if (board[r][c] === piece && canPieceReach(board, piece, r, c, t.r, t.c, isCapture)) {
+            peers.push({ r, c });
+          }
+        }
+      }
+      let dis = "";
+      if (peers.length) {
+        const sameFile = peers.some((p) => p.c === f.c);
+        const sameRank = peers.some((p) => p.r === f.r);
+        if (!sameFile) dis = from[0];
+        else if (!sameRank) dis = from[1];
+        else dis = from;
+      }
+      return `${type}${dis}${isCapture ? "x" : ""}${to}`;
+    }
+
+    function applyMoveToBoard(board, fromSq, toSq, side, promoChar, isCastling) {
+      const f = sqToRC(fromSq);
+      const t = sqToRC(toSq);
+      if (!f || !t) return false;
+      const piece = board[f.r][f.c];
+      if (!piece) return false;
+
+      if (isCastling) {
+        const rank = side === "white" ? 7 : 0;
+        const isQueenside = t.c < f.c;
+        const kChar = side === "white" ? "K" : "k";
+        const rChar = side === "white" ? "R" : "r";
+        let rc = -1;
+        const step = isQueenside ? -1 : 1;
+        for (let c = f.c + step; c >= 0 && c <= 7; c += step) {
+          if (board[rank][c] === rChar) { rc = c; break; }
+        }
+        board[f.r][f.c] = "";
+        if (rc >= 0) board[rank][rc] = "";
+        board[rank][isQueenside ? 2 : 6] = kChar;
+        board[rank][isQueenside ? 3 : 5] = rChar;
+        return true;
+      }
+
+      // En passant capture
+      if (piece.toUpperCase() === "P" && f.c !== t.c && !board[t.r][t.c]) {
+        board[f.r][t.c] = "";
+      }
+      board[f.r][f.c] = "";
+      if (promoChar && piece.toUpperCase() === "P") {
+        board[t.r][t.c] = side === "white" ? promoChar.toUpperCase() : promoChar.toLowerCase();
+      } else {
+        board[t.r][t.c] = piece;
+      }
+      return true;
+    }
+
+    function simulateVariation(startFen, variationText, startSide) {
+      if (!startFen || !variationText) return null;
+      const board = parseFenBoard(startFen).map((r) => r.slice());
+      const rawTokens = String(variationText)
+        .replace(/[,;()]/g, " ")
+        .split(/\s+/)
+        .filter(Boolean);
+      if (rawTokens.length < 2) return null;
+
+      let side = startSide || ((startFen.split(" ")[1] || "w") === "b" ? "black" : "white");
+      const moves = [];
+
+      for (const rawTok of rawTokens) {
+        // Move number prefixes like "11...", "11…", "12."
+        if (/^\d+(?:\.\.\.|…)$/.test(rawTok)) { side = "black"; continue; }
+        if (/^\d+\.$/.test(rawTok)) { side = "white"; continue; }
+
+        let tok = rawTok;
+        const numPref = tok.match(/^(\d+)(\.\.\.|…|\.)(.+)$/);
+        if (numPref) {
+          side = (numPref[2] === "..." || numPref[2] === "…") ? "black" : "white";
+          tok = numPref[3];
+        }
+        const cleanTok = tok.replace(/[+#!?]+$/g, "");
+        if (!cleanTok) continue;
+
+        let res = null;
+        let usedSide = side;
+        let promo = "";
+        let isCastle = false;
+
+        // 1. UCI token
+        const uciM = cleanTok.match(/^([a-h][1-8])([a-h][1-8])([qrbn])?$/i);
+        if (uciM) {
+          const f = sqToRC(uciM[1].toLowerCase());
+          const p = f && board[f.r]?.[f.c];
+          if (p) {
+            usedSide = pieceSide(p);
+            const t = sqToRC(uciM[2].toLowerCase());
+            const tgt = t && board[t.r]?.[t.c];
+            isCastle = p.toUpperCase() === "K" && (
+              (tgt && pieceSide(tgt) === usedSide && tgt.toUpperCase() === "R") ||
+              Math.abs(t.c - f.c) >= 2
+            );
+            res = { from: uciM[1].toLowerCase(), to: uciM[2].toLowerCase() };
+            promo = uciM[3] || "";
+          }
+        }
+
+        // 2. SAN token
+        if (!res) {
+          isCastle = /^(?:O-O-O|O-O|0-0-0|0-0)$/.test(cleanTok);
+          const prM = cleanTok.match(/=([QRBN])$/);
+          if (prM) promo = prM[1];
+          res = resolveSanOnBoard(board, cleanTok, side);
+          if (!res && moves.length === 0) {
+            const altSide = side === "white" ? "black" : "white";
+            res = resolveSanOnBoard(board, cleanTok, altSide);
+            if (res) usedSide = altSide;
+          }
+        }
+
+        if (!res) break;
+        if (!applyMoveToBoard(board, res.from, res.to, usedSide, promo, isCastle)) break;
+        moves.push({ from: res.from, to: res.to, san: tok, side: usedSide });
+        side = usedSide === "white" ? "black" : "white";
+      }
+
+      if (moves.length < 2) return null;
+      return {
+        board,
+        moves,
+        lastMove: moves[moves.length - 1],
+        plyCount: moves.length,
+      };
+    }
+
+    function resolveMoveForChip(tokenText, fen, activeSide) {
+      if (!fen || !tokenText) return null;
+      const trimmed = String(tokenText).trim();
+      if (trimmed.length > 18) return null;
+      const board = parseFenBoard(fen);
+      const oppSide = activeSide === "white" ? "black" : "white";
+
+      // Explicit UCI move (e.g. f1g3, c2c4, d4c5)
+      const uciM = trimmed.match(/^([a-h][1-8])([a-h][1-8])([qrbn])?$/i);
+      if (uciM) {
+        const from = uciM[1].toLowerCase();
+        const to = uciM[2].toLowerCase();
+        const rc = sqToRC(from);
+        if (!rc || !board[rc.r]?.[rc.c]) return null;
+        const side = pieceSide(board[rc.r][rc.c]);
+        const sanGloss = uciToSanOnBoard(board, trimmed);
+        return {
+          from,
+          to,
+          role: side === activeSide ? "candidate" : "threat",
+          isUci: true,
+          sanGloss,
+        };
+      }
+
+      // Single SAN move (optional leading move number like "3. d4" or "3… Bb7")
+      const sanM = trimmed.match(/^(?:(\d+)(\.\.\.|…|\.)\s*)?((?:O-O-O|O-O|0-0-0|0-0)|(?:[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?))[+#!?]*$/);
+      if (!sanM) return null;
+      const sep = sanM[2] || "";
+      const sanCore = sanM[3];
+      const prefSide = sep === "..." || sep === "…" ? "black" : sep === "." ? "white" : activeSide;
+      let res = resolveSanOnBoard(board, sanCore, prefSide);
+      let usedSide = prefSide;
+      if (!res && !sep) {
+        res = resolveSanOnBoard(board, sanCore, oppSide);
+        usedSide = oppSide;
+      }
+      if (!res) return null;
+      return {
+        from: res.from,
+        to: res.to,
+        role: usedSide === activeSide ? "candidate" : "threat",
+        isUci: false,
+        sanGloss: null,
+      };
+    }
+
+    function hideMiniBoardPopover() {
+      const pop = document.getElementById("mini-board-popover");
+      if (!pop) return;
+      pop.classList.remove("open");
+      pop.setAttribute("aria-hidden", "true");
+    }
+
+    function showMiniBoardPopover(anchorEl, cfg) {
+      const pop = document.getElementById("mini-board-popover");
+      if (!pop || !anchorEl || !cfg || !cfg.board) return;
+      if (state.popoverHideTimer) {
+        clearTimeout(state.popoverHideTimer);
+        state.popoverHideTimer = null;
+      }
+
+      pop.innerHTML = "";
+      const head = el("div", { class: `mini-board-head${cfg.isDiff ? " is-diff" : ""}` }, cfg.title || "Position");
+      const grid = el("div", { class: "mini-board-grid" });
+      const hiSet = cfg.hiSquares || new Set();
+      const diffSet = cfg.diffSquares || new Set();
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const sq = rcToSq(r, c);
+          const isLight = (r + c) % 2 === 0;
+          const cell = el("div", {
+            class: `mini-sq ${isLight ? "light" : "dark"}${hiSet.has(sq) ? " is-hi" : ""}${diffSet.has(sq) ? " is-diff" : ""}`,
+          });
+          const piece = cfg.board[r]?.[c];
+          if (piece) cell.appendChild(createPieceSvg(piece, false));
+          grid.appendChild(cell);
+        }
+      }
+
+      pop.appendChild(head);
+      pop.appendChild(grid);
+      if (cfg.subtitle) {
+        pop.appendChild(el("div", { class: "mini-board-foot" }, cfg.subtitle));
+      }
+
+      // Position above the anchor (or below if near the top edge), clamped to viewport
+      const rect = anchorEl.getBoundingClientRect();
+      const popW = 204;
+      const popH = 252;
+      let left = rect.left + rect.width / 2 - popW / 2;
+      left = Math.max(10, Math.min(window.innerWidth - popW - 10, left));
+      let top = rect.top - popH - 8;
+      if (top < 10) top = Math.min(window.innerHeight - popH - 10, rect.bottom + 8);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+      pop.classList.add("open");
+      pop.setAttribute("aria-hidden", "false");
+    }
+
+    function setHeroBaseArrows(arrows) {
+      state.heroBaseArrows = Array.isArray(arrows) ? arrows : [];
+      renderHeroArrows(state.heroBaseArrows);
+    }
+
+    function previewHeroArrow(arrow) {
+      if (!arrow) return;
+      renderHeroArrows([arrow]);
+    }
+
+    function clearHeroPreviewArrow() {
+      renderHeroArrows(state.heroBaseArrows || []);
     }
 
     function stripInlineMarkup(text) {
@@ -3978,8 +4472,8 @@
         .replace(/`([^`]+)`/g, "$1");
     }
 
-    // XSS-safe inline rich renderer: `move` -> <code class="move-inline">, **bold** -> <strong>, *italic* -> <em>
-    function appendRichInline(parent, text) {
+    // XSS-safe inline rich renderer with FEN pills, mental-board diff detection, variation mini-boards, and move-chip hover arrows
+    function appendRichInline(parent, text, ctx = null) {
       const s = String(text || "");
       if (!s) return;
       const re = /`([^`\n]+)`|\*\*([^*\n](?:[\s\S]*?[^*\n])?)\*\*|(?<![\w*])\*([^*\s][^*\n]*?)\*(?!\w)/g;
@@ -3990,17 +4484,97 @@
           parent.appendChild(document.createTextNode(s.slice(lastIdx, m.index)));
         }
         if (m[1] !== undefined) {
-          const code = document.createElement("code");
-          code.className = "move-inline";
-          code.textContent = m[1];
-          parent.appendChild(code);
+          const tok = m[1].trim();
+          const fenMatch = tok.match(FEN_TOKEN_RE);
+          if (fenMatch) {
+            const mentalBoard = parseFenBoard(tok);
+            const liveBoard = ctx && ctx.fen ? parseFenBoard(ctx.fen) : null;
+            const diffSquares = liveBoard ? diffBoards(mentalBoard, liveBoard) : new Set();
+            const isDiff = liveBoard !== null && diffSquares.size > 0;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `fen-chip${isDiff ? " is-diff" : ""}`;
+            const defaultLabel = isDiff ? "⚠ Mental board" : "⊞ Board";
+            btn.textContent = defaultLabel;
+            btn.title = isDiff
+              ? `Mental board differs from live board on ${diffSquares.size} square${diffSquares.size === 1 ? "" : "s"} · Click to copy FEN`
+              : "Matches live board · Click to copy FEN";
+
+            const showFenPop = () => showMiniBoardPopover(btn, {
+              board: mentalBoard,
+              diffSquares,
+              isDiff,
+              title: isDiff ? `Mental board · ${diffSquares.size} diff` : "Position FEN · exact match",
+              subtitle: isDiff ? "Amber squares differ from live board · Click to copy" : tok,
+            });
+            btn.addEventListener("mouseenter", showFenPop);
+            btn.addEventListener("focus", showFenPop);
+            btn.addEventListener("mouseleave", hideMiniBoardPopover);
+            btn.addEventListener("blur", hideMiniBoardPopover);
+            btn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(tok).then(() => {
+                  btn.textContent = "✓ Copied FEN";
+                  setTimeout(() => { btn.textContent = defaultLabel; }, 1200);
+                }).catch(() => {});
+              }
+            });
+            parent.appendChild(btn);
+          } else {
+            const code = document.createElement("code");
+            const isLong = tok.length > 16;
+            const sim = ctx && ctx.fen && /\s/.test(tok) ? simulateVariation(ctx.fen, tok, ctx.side) : null;
+            const resolvedMove = !sim && ctx && ctx.fen ? resolveMoveForChip(tok, ctx.fen, ctx.side) : null;
+
+            code.className = `move-inline${isLong ? " is-wrap" : ""}${sim ? " is-variation" : ""}${resolvedMove && ctx.interactiveHero ? " is-move-interactive" : ""}`;
+            code.textContent = tok;
+
+            if (sim) {
+              code.tabIndex = 0;
+              code.title = `Hover to preview board after ${sim.plyCount} plies (${sim.lastMove.san})`;
+              const showVarPop = () => showMiniBoardPopover(code, {
+                board: sim.board,
+                hiSquares: new Set([sim.lastMove.from, sim.lastMove.to]),
+                title: `After ${sim.plyCount} plies · ${sim.lastMove.san}`,
+                subtitle: tok,
+              });
+              code.addEventListener("mouseenter", showVarPop);
+              code.addEventListener("focus", showVarPop);
+              code.addEventListener("mouseleave", hideMiniBoardPopover);
+              code.addEventListener("blur", hideMiniBoardPopover);
+            } else if (resolvedMove) {
+              if (resolvedMove.isUci && resolvedMove.sanGloss) {
+                const gloss = document.createElement("span");
+                gloss.className = "uci-gloss";
+                gloss.textContent = resolvedMove.sanGloss;
+                code.appendChild(gloss);
+              }
+              if (ctx && ctx.interactiveHero) {
+                code.tabIndex = 0;
+                const chosenKey = ctx.chosenUci && ctx.chosenUci.length >= 4 ? ctx.chosenUci.slice(0, 4).toLowerCase() : "";
+                const arrowRole = chosenKey && `${resolvedMove.from}${resolvedMove.to}` === chosenKey && ctx.isFinalBubble
+                  ? "chosen"
+                  : resolvedMove.role;
+                const hoverArrow = { from: resolvedMove.from, to: resolvedMove.to, role: arrowRole };
+                code.title = resolvedMove.sanGloss
+                  ? `${tok} → ${resolvedMove.sanGloss} · hover to preview on board`
+                  : "Hover to preview move on board";
+                code.addEventListener("mouseenter", () => previewHeroArrow(hoverArrow));
+                code.addEventListener("focus", () => previewHeroArrow(hoverArrow));
+                code.addEventListener("mouseleave", clearHeroPreviewArrow);
+                code.addEventListener("blur", clearHeroPreviewArrow);
+              }
+            }
+            parent.appendChild(code);
+          }
         } else if (m[2] !== undefined) {
           const strong = document.createElement("strong");
-          appendRichInline(strong, m[2]);
+          appendRichInline(strong, m[2], ctx);
           parent.appendChild(strong);
         } else if (m[3] !== undefined) {
           const em = document.createElement("em");
-          appendRichInline(em, m[3]);
+          appendRichInline(em, m[3], ctx);
           parent.appendChild(em);
         }
         lastIdx = re.lastIndex;
@@ -4010,7 +4584,7 @@
       }
     }
 
-    function renderRichTextInto(container, rawText) {
+    function renderRichTextInto(container, rawText, ctx = null) {
       const norm = normalizeThinkingLatex(rawText).trim();
       if (!norm) return;
       const blocks = norm.split(/\r?\n\s*\r?\n+/).map((b) => b.trim()).filter(Boolean);
@@ -4024,7 +4598,7 @@
           for (const line of lines) {
             const li = document.createElement("li");
             const itemText = isNumberList ? line.replace(/^\d+\.\s+/, "") : line.replace(/^[-*•]\s+/, "");
-            appendRichInline(li, itemText);
+            appendRichInline(li, itemText, ctx);
             listEl.appendChild(li);
           }
           container.appendChild(listEl);
@@ -4033,7 +4607,7 @@
           pEl.className = "rich-p";
           lines.forEach((line, idx) => {
             if (idx > 0) pEl.appendChild(document.createElement("br"));
-            appendRichInline(pEl, line.replace(/^#{1,4}\s+/, ""));
+            appendRichInline(pEl, line.replace(/^#{1,4}\s+/, ""), ctx);
           });
           container.appendChild(pEl);
         }
@@ -4454,7 +5028,8 @@
       state.heroThinkTotal = 0;
       state.heroThinkTyping = false;
       state.heroLastStreamKey = "";
-      renderHeroArrows([]);
+      hideMiniBoardPopover();
+      setHeroBaseArrows([]);
     }
 
     function openThoughtModal(opts) {
@@ -4463,6 +5038,7 @@
       const subEl = document.getElementById("thought-modal-sub");
       const bodyEl = document.getElementById("thought-modal-body");
       if (!backdrop || !titleEl || !subEl || !bodyEl) return;
+      hideMiniBoardPopover();
       state.heroModalOpen = true;
       state.heroModalTargetPly = opts.plyNumber;
       stopHeroTimer();
@@ -4475,7 +5051,7 @@
       if (cleaned.title && cleaned.title !== cleaned.body) {
         bodyEl.appendChild(el("span", { class: "hero-thought-headline" }, cleaned.title));
       }
-      renderRichTextInto(bodyEl, cleaned.body);
+      renderRichTextInto(bodyEl, cleaned.body, { fen: opts.fen || "", side: opts.side || "white" });
       bodyEl.scrollTop = 0;
       backdrop.classList.add("open");
     }
@@ -4483,6 +5059,7 @@
     function closeThoughtModal() {
       const backdrop = document.getElementById("thought-modal-backdrop");
       if (!backdrop) return;
+      hideMiniBoardPopover();
       backdrop.classList.remove("open");
       state.heroModalOpen = false;
       updateHeroPauseUi();
@@ -4659,6 +5236,10 @@
         ? `${entry.file}:${latest.plyIdx}:${hasText ? "t" : "n"}`
         : `${entry.file}:empty:${side}:${showTyping ? "loading" : "wait"}`;
 
+      const plyPreFen = latest
+        ? (latest.plyIdx > 0 ? g.plies[latest.plyIdx - 1].fen_after : g.start_fen)
+        : g.start_fen;
+
       function openFullForLatest() {
         if (!latest || !latest.text) return;
         const moveNo = Math.floor(latest.plyIdx / 2) + 1;
@@ -4668,12 +5249,20 @@
           subtitle: `Position #${g.position_id} · ${kindBadge}${tokStr ? ` · ${tokStr}` : ""} · UCI ${latest.plyRec.uci}`,
           rawText: latest.text,
           plyNumber: latest.plyIdx + 1,
+          fen: plyPreFen,
+          side,
         });
       }
 
       function buildBubbleNode(para, idx) {
         const bubble = el("div", { class: "thought-bubble", "data-bidx": String(idx) });
-        appendRichInline(bubble, para);
+        appendRichInline(bubble, para, {
+          fen: plyPreFen,
+          side,
+          chosenUci: latest && latest.plyRec ? latest.plyRec.uci : "",
+          interactiveHero: true,
+          isFinalBubble: idx === totalN - 1,
+        });
         bubble.addEventListener("dblclick", openFullForLatest);
         return bubble;
       }
@@ -4689,7 +5278,12 @@
 
       function syncLatestHighlight(streamEl) {
         const all = streamEl.querySelectorAll(".thought-bubble[data-bidx]");
-        all.forEach((b, i) => b.classList.toggle("is-latest", i === all.length - 1 && !showTyping));
+        all.forEach((b, i) => {
+          const isLast = i === all.length - 1 && !showTyping;
+          const isDecision = isLast && totalN > 0 && Number(b.dataset.bidx) === totalN - 1 && isCurrent;
+          b.classList.toggle("is-latest", isLast);
+          b.classList.toggle("is-decision", isDecision);
+        });
       }
 
       // Incremental path: same move thread already mounted — glide new bubbles in without rebuilding DOM!
@@ -4768,6 +5362,10 @@
       ]);
 
       const streamEl = el("div", { class: `thought-stream${!reduceMotion ? " thread-fade-in" : ""}` });
+      streamEl.addEventListener("scroll", hideMiniBoardPopover, { passive: true });
+      const captionEl = hasText && parsed.caption
+        ? el("div", { class: "thought-topic-caption" }, parsed.caption)
+        : null;
 
       if (!latest) {
         if (showTyping) {
@@ -4781,9 +5379,6 @@
           ));
         }
       } else if (hasText) {
-        if (parsed.caption) {
-          streamEl.appendChild(el("div", { class: "thought-topic-caption" }, parsed.caption));
-        }
         for (let idx = 0; idx < visibleCount; idx++) {
           streamEl.appendChild(makeBubbleSlot(buildBubbleNode(parsed.bubbles[idx], idx), false));
         }
@@ -4803,10 +5398,12 @@
       }
 
       if (side === "white") {
+        if (captionEl) host.appendChild(captionEl);
         host.appendChild(streamEl);
         host.appendChild(metaStrip);
       } else {
         host.appendChild(metaStrip);
+        if (captionEl) host.appendChild(captionEl);
         host.appendChild(streamEl);
       }
 
@@ -4881,7 +5478,7 @@
       }
 
       if (state.heroPhase !== "thinking") {
-        renderHeroArrows([]);
+        setHeroBaseArrows([]);
       }
 
       const resStr = g.winner === "white" ? "1–0" : g.winner === "black" ? "0–1" : "½–½";
@@ -4995,7 +5592,7 @@
               upcoming && upcoming.plyRec ? upcoming.plyRec.uci : "",
               state.heroThinkRevealed >= n
             );
-            renderHeroArrows(arrows);
+            setHeroBaseArrows(arrows);
 
             scheduleHeroTick();
           }, delay);
@@ -5052,7 +5649,7 @@
         state.heroThinkPlyIdx = state.heroPly;
         state.heroThinkRevealed = 0;
         state.heroThinkTyping = true;
-        renderHeroArrows([]);
+        setHeroBaseArrows([]);
         const nextSide = g.plies[state.heroThinkPlyIdx].side;
         const activeHost = document.getElementById(nextSide === "white" ? "hero-thought-white" : "hero-thought-black");
         const otherHost = document.getElementById(nextSide === "white" ? "hero-thought-black" : "hero-thought-white");
@@ -5624,7 +6221,8 @@
               const rTok = (thRec && thRec.reasoning_tokens) || step.reasoning_tokens || 0;
               const tokNote = rTok > 0 ? ` · ${fmtTok(rTok)} tok` : "";
               const thBodyEl = el("div", { class: "thinking-body" });
-              renderRichTextInto(thBodyEl, thText.trim());
+              const preFen = state.selectedPly > 1 ? g.plies[state.selectedPly - 2].fen_after : g.start_fen;
+              renderRichTextInto(thBodyEl, thText.trim(), { fen: preFen, side: activePly.side });
               lines.appendChild(el("details", { class: "thinking-disclosure", open: "" }, [
                 el("summary", {}, [
                   "Thinking",
@@ -5954,6 +6552,7 @@
       if (topbar) {
         const onScroll = () => {
           topbar.classList.toggle("scrolled", window.scrollY > 24);
+          hideMiniBoardPopover();
         };
         window.addEventListener("scroll", onScroll, { passive: true });
         onScroll();
