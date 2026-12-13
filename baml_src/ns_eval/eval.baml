@@ -216,6 +216,19 @@ function model_price_per_million(base_model: string) -> (float, float)? throws n
     if (m.includes("mimo")) {
         return (0.10, 0.40);
     }
+    // Gemini API list prices, ai.google.dev (checked 2026-12-13).
+    if (m.includes("gemini-4-carbon")) {
+        return (4.00, 20.00);
+    }
+    if (m.includes("gemini-4-neon")) {
+        return (3.00, 15.00);
+    }
+    if (m.includes("gemini-4-hydrogen")) {
+        return (1.50, 7.50);
+    }
+    if (m.includes("gemini-3.5-flash-lite")) {
+        return (0.30, 2.50);
+    }
     if (m.includes("gemini") && m.includes("flash")) {
         return (0.15, 0.60);
     }

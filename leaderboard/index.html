@@ -1479,7 +1479,7 @@
       color: var(--bg) !important;
     }
 
-    /* Officially rated Chess960 engine rows — visually distinct warm-amber reference bands */
+    /* Calibrated Chess960 engine rows — visually distinct warm-amber reference bands */
     table.lb tbody tr.model-row.is-engine {
       background: var(--engine-bg);
     }
@@ -2606,7 +2606,7 @@
             <tr>
               <th class="left">#</th>
               <th class="left sortable" data-col="name">Model</th>
-              <th class="sortable sorted" data-col="elo">Elo</th>
+              <th class="sortable sorted" data-col="elo" title="FischerBench Elo">Elo</th>
               <th class="ruler-col" id="ruler-header"></th>
               <th class="sortable" data-col="winrate">Record</th>
               <th class="sortable" data-col="avg_cost_usd_per_game">$ / Game</th>
@@ -2674,10 +2674,10 @@
 
     <footer class="footnotes" id="footnotes">
       <ul class="footnotes-list">
-        <li><strong>Elo:</strong> Joint Davidson-Bradley-Terry MLE over Chess960 games (standard starting position #518 excluded), anchored to Stockfish 1320 = 1320 with 95% confidence intervals. Models are hidden until they have enough decisive games to be rated.</li>
-        <li><strong>Engines:</strong> Amber reference rows mark officially rated Chess960 engines calibrated alongside the LLMs (Martuni and Patricia L1/L6/L11 from Lichess Chess960, plus Stockfish 1320 as the scale pin); they do not take up LLM rank numbers.</li>
-        <li><strong>Record:</strong> Wins–draws–losses across Chess960 games. Models receive the board, FEN, history, and legal UCI moves (3 illegal-move retries before forfeit; 100-move draw cap).</li>
-        <li><strong>$ / Game:</strong> Estimated single-side public API cost per game from recorded token usage.</li>
+        <li><strong>FischerBench Elo</strong> uses Stockfish at UCI 1320 as an internal reference. Intervals are model-based and omit variation across starting positions. An asterisk marks provisional ranks below 20 games or four shuffled starts.</li>
+        <li><strong>Engines</strong> are local reference opponents. Ratings are specific to this benchmark and cannot be read as human ratings.</li>
+        <li><strong>Record</strong> shows wins, draws and losses excluding the standard starting position. Other usage statistics include controls. Replay arrows illustrate moves mentioned in model responses or summaries.</li>
+        <li><strong>$ / Game</strong> estimates one side’s cost using normalized prompt counts and approximate historical rates. Actual bills and reasoning-token accounting vary by provider.</li>
       </ul>
       <div class="footnotes-links">
         <a href="https://github.com/tommyyzhao/chess960" target="_blank" rel="noopener">
@@ -2699,21 +2699,21 @@
       k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F",
     };
 
-    const ELO_MIN = -150;
-    const ELO_MAX = 1900;
+    const ELO_MIN = -500;
+    const ELO_MAX = 2250;
     const DOLTHUB_API = "https://www.dolthub.com/api/v1alpha1/thozhao/chess960-llm-benchmark/main";
     const CLEAN_OPENING_PROMPT = 420;
     const OVERHEAD_THRESHOLD = 1000;
     const CLEAN_OPENING_PROMPT_V3 = 1300;
     const OVERHEAD_THRESHOLD_V3 = 1800;
 
-    // Officially rated Chess960 engines interleaved in the Leaderboard (without taking LLM rank numbers)
-    const RATED_CHESS960_ENGINES = [
-      { key: "Martuni-50ms", title: "Martuni", source: "Lichess 960", budget: "50 ms / move", note: "Lichess-rated Chess960 engine bot." },
-      { key: "Patricia-L11-50ms", title: "Patricia L11", source: "Lichess 960 · ~1448", budget: "50 ms / move", note: "Human-calibrated Lichess Chess960 bot (@littlePatricia)." },
+    // Calibrated Chess960 engines interleaved in the Leaderboard (without taking LLM rank numbers)
+    const REFERENCE_ENGINES = [
+      { key: "Martuni-50ms", title: "Martuni", source: "50 ms", budget: "50 ms / move", note: "Locally measured under a per-move time limit." },
+      { key: "Patricia-L11-50ms", title: "Patricia L11", source: "50 ms", budget: "50 ms / move", note: "Locally measured under a per-move time limit." },
       { key: "Stockfish-Elo1320-10000n", title: "Stockfish 1320", source: "Scale anchor", budget: "10k nodes / move", note: "Fixed UCI_Elo 1320 reference pin for the benchmark scale." },
-      { key: "Patricia-L6-50ms", title: "Patricia L6", source: "Lichess 960", budget: "50 ms / move", note: "Mid-tier Lichess Chess960 calibration bot." },
-      { key: "Patricia-L1-50ms", title: "Patricia L1", source: "Lichess 960", budget: "50 ms / move", note: "Entry-tier Lichess Chess960 calibration bot." },
+      { key: "Patricia-L6-50ms", title: "Patricia L6", source: "50 ms", budget: "50 ms / move", note: "Locally measured under a per-move time limit." },
+      { key: "Patricia-L1-50ms", title: "Patricia L1", source: "50 ms", budget: "50 ms / move", note: "Locally measured under a per-move time limit." },
     ];
 
     // Reference anchor ladder lines for charts (updated dynamically from calibration_10kn)
@@ -3047,7 +3047,9 @@
         "grok-4.7": "Grok 4.7",
         "minimax-m4": "MiniMax M4",
         "minimax-m3.1-flash": "MiniMax M3.1 Flash",
+        "gemini-4-carbon": "Gemini 4 Carbon",
         "gemini-4-neon": "Gemini 4 Neon",
+        "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
         "gemini-4-hydrogen": "Gemini 4 Hydrogen",
         "gemini-3.6-flash": "Gemini 3.6 Flash",
         "amazon-ergo": "Amazon Ergo",
@@ -3151,7 +3153,7 @@
       const arenaByName = new Map((p.anchors || []).map((a) => [a.name, a]));
       const calByName = new Map(((p.calibration_10kn && p.calibration_10kn.anchors) || []).map((a) => [a.name, a]));
       const rows = [];
-      for (const spec of RATED_CHESS960_ENGINES) {
+      for (const spec of REFERENCE_ENGINES) {
         const arena = arenaByName.get(spec.key);
         const cal = calByName.get(spec.key);
         const elo = cal && cal.elo != null ? cal.elo : (arena && arena.elo != null ? arena.elo : null);
@@ -3224,13 +3226,15 @@
       }
     }
 
-    // Band 1: Unified graphic leaderboard with officially rated Chess960 engines & provider filters
+    // Band 1: Unified graphic leaderboard with calibrated Chess960 engines & provider filters
     function renderLeaderboard(p) {
       const rulerW = 300;
       const padL = 8;
       const padR = 8;
-      const sx = (v) => padL + ((Math.max(ELO_MIN, Math.min(ELO_MAX, v)) - ELO_MIN) / (ELO_MAX - ELO_MIN)) * (rulerW - padL - padR);
-      const scaleTicks = [0, 500, 1000, 1500];
+      const intervals = (p.models || []).flatMap(m => [m.elo_ci_low, m.elo_ci_high]).filter(Number.isFinite);
+      const lo = Math.min(ELO_MIN, ...intervals), hi = Math.max(ELO_MAX, ...intervals);
+      const sx = v => padL + (v - lo) / (hi - lo) * (rulerW - padL - padR);
+      const scaleTicks = [0, 500, 1000, 1500, 2000];
 
       // Clean numeric Elo ruler header (no "ENGINE ANCHORS" redundancy)
       const headerCell = document.getElementById("ruler-header");
@@ -3256,12 +3260,27 @@
       const globalRankByName = new Map();
       ratedLlms.slice().sort((a, b) => b.elo - a.elo).forEach((m, i) => globalRankByName.set(m.name, i + 1));
 
+      // Match the population used by the historical Elo fit, including forfeits.
+      const records = new Map();
+      for (const { game: g } of p.games || []) {
+        if (g.position_id === 518) continue;
+        for (const side of ["white", "black"]) {
+          const name = g[side + "_name"];
+          const r = records.get(name) || { wins: 0, draws: 0, losses: 0, games: 0, starts: new Set() };
+          r.starts.add(g.position_id);
+          r.games++;
+          r[g.winner === side ? "wins" : g.winner === "draw" ? "draws" : "losses"]++;
+          records.set(name, r);
+        }
+      }
       const filteredLlms = state.providerFilter === "all"
         ? ratedLlms
         : ratedLlms.filter((m) => getProviderMeta(m.name, "llm").id === state.providerFilter);
 
       const ratedEngines = buildRatedEngineRows(p);
-      const combined = filteredLlms.concat(ratedEngines);
+      const combined = filteredLlms.concat(ratedEngines).map(r => ({
+        ...r, ...(records.get(r.name) || { wins: 0, draws: 0, losses: 0, games: 0, starts: new Set() })
+      }));
 
       const getVal = (r, col) => {
         if (col === "name") return (r.kind === "engine" ? r.title : formatModel(r.name, "llm").full).toLowerCase();
@@ -3294,18 +3313,16 @@
       const tbody = document.querySelector("#models-table tbody");
       tbody.innerHTML = "";
 
-      let seqLlmRank = 0;
+
 
       sorted.forEach((r) => {
         const isEngine = r.kind === "engine";
-        if (!isEngine) seqLlmRank += 1;
-        const llmRank = isEngine
-          ? null
-          : (state.sortCol === "elo" && state.sortDir === -1 ? globalRankByName.get(r.name) : seqLlmRank);
+        const llmRank = globalRankByName.get(r.name);
+        const provisional = !isEngine && (r.games < 20 || r.starts.size < 4);
         const info = isEngine
           ? { title: r.title, effort: "", full: r.title, isHigh: false }
           : formatModel(r.name, "llm");
-        const isLeader = !isEngine && r.elo === topLlmElo;
+        const isLeader = !isEngine && !provisional && r.elo === topLlmElo;
         const isExpanded = state.expandedModel === r.name;
 
         const tr = el("tr", {
@@ -3319,8 +3336,8 @@
         // 1. Rank (engines NEVER steal LLM rank numbers)
         tr.appendChild(el("td", {
           class: `col-rank${isLeader ? " top" : ""}`,
-          title: isEngine ? "Officially rated Chess960 engine (unranked reference)" : null,
-        }, isEngine ? "◆" : String(llmRank)));
+          title: isEngine ? "Local engine reference" : (provisional ? "Provisional · " : "") + r.games + " games across " + r.starts.size + " shuffled starts",
+        }, isEngine ? "◆" : String(llmRank) + (provisional ? "*" : "")));
 
         // 2. Model / Engine + badge + tags
         const modelTd = el("td", { class: "col-model" });
@@ -3467,6 +3484,7 @@
             dTd.appendChild(el("div", { class: "drawer-inner" }, [
               el("div", { class: "drawer-group" }, [
                 el("h4", {}, "By Opponent"),
+                el("div", { class: "drawer-item" }, [el("span", {}, "Shuffled starts"), el("span", {}, String(r.starts.size))]),
                 el("div", { class: "drawer-item" }, [el("span", {}, "vs Random"), el("span", {}, r.random_games > 0 ? `${fmtPct(r.random_score_pct, 0)} (${r.random_games})` : "—")]),
                 el("div", { class: "drawer-item" }, [el("span", {}, "vs Engine"), el("span", {}, r.engine_games > 0 ? `${fmtPct(r.engine_score_pct, 1)} (${r.engine_games})` : "—")]),
                 el("div", { class: "drawer-item" }, [el("span", {}, "vs LLM"), el("span", {}, r.llm_games > 0 ? `${fmtPct(r.llm_score_pct, 1)} (${r.llm_games})` : "—")]),
@@ -3474,7 +3492,7 @@
               el("div", { class: "drawer-group" }, [
                 el("h4", {}, "Reliability"),
                 el("div", { class: "drawer-item" }, [el("span", {}, "Completion rate"), el("span", {}, fmtPct(r.completion_rate, 1))]),
-                el("div", { class: "drawer-item" }, [el("span", {}, "Illegal moves / game"), el("span", {}, fmtNum(r.mistakes_per_game, 2))]),
+                el("div", { class: "drawer-item" }, [el("span", {}, "Response errors / game"), el("span", {}, fmtNum(r.mistakes_per_game, 2))]),
                 el("div", { class: "drawer-item" }, [el("span", {}, "960 castling"), el("span", {}, castleText)]),
               ]),
               el("div", { class: "drawer-group" }, [
@@ -3482,7 +3500,7 @@
                 el("div", { class: "drawer-item" }, [el("span", {}, "95% CI"), el("span", {}, ciText)]),
                 el("div", { class: "drawer-item" }, [el("span", {}, "Elo (excl. forfeits)"), el("span", {}, r.elo_no_forfeits != null ? fmtNum(r.elo_no_forfeits, 0) : "—")]),
                 el("div", { class: "drawer-item" }, [el("span", {}, "Tokens / game"), el("span", {}, `${fmtTok(r.avg_tokens_per_game)}${retryNote}`)]),
-                el("div", { class: "drawer-item" }, [el("span", {}, "Total spend"), el("span", {}, fmtUsd(r.total_cost_usd, 2))]),
+                el("div", { class: "drawer-item" }, [el("span", {}, "Estimated total"), el("span", {}, fmtUsd(r.total_cost_usd, 2))]),
               ]),
             ]));
           }
@@ -5716,7 +5734,7 @@
         });
       }
 
-      // Preset 1 (v3): Fable 5.2 (medium) beating Patricia-L11 (@littlePatricia, 1448 Lichess 960)
+      // Preset 1 (v3): Fable 5.2 (medium) beating Patricia-L11
       const fablePatIdx = games.findIndex((e, i) =>
         i !== thinkingIdx &&
         ((e.game.white_name.includes("claude-fable-5-2(medium)") && e.game.black_name.includes("Patricia-L11") && e.game.winner === "white") ||
@@ -6166,7 +6184,7 @@
 
       // If empty and no preset selected, show clean prompt
       if (!terms.length && !isLongest) {
-        statusEl.textContent = "Search across all 730 games and 2,712 thinking traces — or pick a quick filter above.";
+        statusEl.textContent = "Search games, moves and model responses.";
         resultsEl.innerHTML = "";
         updateSearchScopeButtons(null, null);
         return;
