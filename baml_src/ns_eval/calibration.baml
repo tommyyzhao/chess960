@@ -58,6 +58,9 @@ function calibration_players(nodes: int? = null) -> root.game.Player[] {
             root.game.EnginePlayer.patricia(6, movetime_ms = 50),
             root.game.EnginePlayer.martuni(movetime_ms = 50),
             root.game.EnginePlayer.patricia(11, movetime_ms = 50),
+            // Rungs above SF-1600 so top LLMs are bracketed, not extrapolated.
+            root.game.EnginePlayer.stockfish_elo(1900, movetime_ms = mt, nodes = nodes),
+            root.game.EnginePlayer.stockfish_elo(2200, movetime_ms = mt, nodes = nodes),
         ];
     }
     [
@@ -177,6 +180,12 @@ function run_calibration(
             (9, 17), // SF-1320 vs Patricia-L11
             (10, 17), // SF-1600 vs Patricia-L11
             (16, 17), // Martuni-50ms vs Patricia-L11
+            (10, 18), // SF-1600 vs SF-1900
+            (16, 18), // Martuni-50ms vs SF-1900
+            (17, 18), // Patricia-L11 vs SF-1900
+            (10, 19), // SF-1600 vs SF-2200
+            (16, 19), // Martuni-50ms vs SF-2200
+            (18, 19), // SF-1900 vs SF-2200
         ]
     } else {
         [
