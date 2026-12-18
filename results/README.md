@@ -1,18 +1,19 @@
-# Chess960 LLM Benchmark Dataset
+# Historical game data
 
-This directory is the canonical, git-tracked scientific dataset for the **Chess960 LLM Leaderboard**. Every completed v2 match is committed as an immutable JSON record so the repository itself is a reproducible, diffable, auditable database.
+Source logs are immutable. Derived JSONL exports support the public replay interface.
 
-## Layout
+| Directory | Games | Intended use |
+|---|---:|---|
+| `games_v3/` | 931 | 899 shuffled and 32 orthodox games, schema 3 |
+| `games/` | 134 | Legacy three-action interface |
+| `factorial/` | 72 | Three protocols over matched model, color, start and opponent cells |
+| `calibration/games_10000n/` | 1,320 | Internal anchor calibration across 20 starts, including time-limited opponents |
+| `calibration/games/` | 176 | Earlier time-based calibration, outside the research audit |
+| `archive_v1/` | — | Prototype material, excluded |
 
-| Path | Role |
-|---|---|
-| `games/game_<pos>_<white>_vs_<black>.json` | Canonical source of truth: one immutable v2 `GameLog` JSON file per match (including full moves, per-ply 3-action dialog trace, token usage, latency, castling diagnostics, and Fischerandom PGN). |
-| `games.jsonl` | Derived deterministic newline-delimited JSON of all canonical games (sorted by `position_id`, `white_name`, `black_name`). Ready for DuckDB, pandas, `jq`, or Hugging Face `datasets`. |
-| `plies.jsonl` | Derived flat ply-level NDJSON table (1 row per ply with player, UCI/SAN, castling flag & diagnostics, dialog turn/mistake counts, tokens, latency) for direct regression/EDA. |
-| `manifest.json` | Derived dataset manifest: schema version, generation timestamp, game count, covered positions, model roster, and per-file metadata. |
-| `positions.json` | The fixed 41-position stratified Chess960 evaluation suite (40 balanced Scharnagl positions + `#518` standard-chess control) with back ranks and Shredder-FENs. |
-| `calibration/anchors.json` | Empirically calibrated 9-rung Chess960 anchor ladder (`Random`, `FSF-600..1500`, `Stockfish-1320/1600`) fitted via Anchored Bradley-Terry over 176 committed games in `calibration/games/` (CCRL reference pin: `Stockfish-Elo1320-100ms = 1320`). |
-| `archive_v1/` | Historical pre-v2 prototype logs retained for provenance only; excluded from canonical exports and Elo calculations. |
+The v3 file count, initial positions, game hashes and protocol exceptions are checked by [the offline audit](../research/audit.py). The leaderboard covers 37 actual starting arrangements including #518. The 41 declared suite positions describe intended coverage. The complete opening study is separate.
+
+The original `opening_gap.json` and `factorial/summary.json` are archived exploratory snapshots. Their tests do not establish independence of configurations or starts. Use the matched opening analysis (`research/output/summary.json`, kept off-repo) and [protocol](../research/PROTOCOL.md) for current interpretations. A diagnostic re-run of `scripts/analyze_study.py` writes new, separately named outputs to avoid changing those snapshots.
 
 ## Schema (`schema_version = 2`)
 

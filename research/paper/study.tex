@@ -1,0 +1,157 @@
+\input{numbers}
+\begin{abstract}
+Every orthodox first pawn move is legal across all 960 initial arrangements of Chess960. This gives us a control for a basic evaluation question. Does choosing a move from a description of the board improve on playing the same move everywhere? We evaluate two low-cost model endpoints on all 959 nonstandard arrangements and report the orthodox start separately. Relative to always playing e4, changes in mean engine expected-score loss were \deltaHaiku{} and \deltaLuna{} percentage points for Haiku and Luna. A cross-fitted linear policy choosing between e4 and d4 reduces loss by 1.25 points at depth 10 and 1.22 at depth 12 relative to e4. On 128 boards balanced by engine preference, Haiku and Luna select the stronger of those two moves on 50.4\% and 52.0\% of requests. The cross-fitted policy achieves 87.5\%. We also test presentation effects and castling, and contrast historical play with 256 prospective shuffled trials and 32 short orthodox controls. These measurements characterize specific model interfaces. They cannot identify the models' training exposure.
+\end{abstract}
+
+\section{Introduction}
+A high-quality opening move need not demonstrate sensitivity to a board. A policy that always advances the e-pawn two squares has no representation of the pieces behind it. It can still score well when familiar pawn moves work across many arrangements.
+
+In Chess960, White's pawns start on rank two and ranks three and four are empty. All sixteen one- and two-square pawn advances are therefore legal across the entire population. Moving a pawn can reveal a diagonal. Depending on bishop placement this can develop a piece or expose a target. A useful policy should recognize when its default fails. We study this problem using two central pawn moves, e4 and d4, and quantify whether departures from e4 help.
+
+The difficulty of playing e4 itself rises sharply on structurally distant starts. This means a performance gradient with distance can arise without any change in the strategy used to select moves. We contribute a complete first-action reference at a specified search depth, a comparison of language models with fixed policies, and diagnostics that separate move selection, rule recognition and extended play. The study is exploratory. In particular, we developed the departure analysis after seeing a high frequency of e4.
+
+\section{Related work}
+Kolasani et al.\ \cite{llmchess} evaluate language models through sustained play and instruction following. We reuse conventional game logs from their repository and separate their protocol from our matched comparison. Schultz et al.\ \cite{planning} investigate planning across games including Fischer Random chess. We study the first decision without search tools and quantify the gain over fixed actions. Rigaki and Garcia \cite{book} examine human move prediction in Chess960. We instead measure action quality under a fixed engine evaluator. Shuffling the back rank changes the applicability of familiar sequences while preserving many useful chess patterns. Rare positions alone cannot guarantee freedom from training overlap.
+
+Barthelemy \cite{complex} studies variation in complexity and initiative across all 960 starts. Our contribution concerns the additional value of a conditional decision over a shared default. Pleiss et al. \cite{priors} stratify chess positions by the density of relevant priors. Our back-rank distance is deliberately narrower. It has an observable mechanical effect on the quality of a fixed action. Tang \cite{brittle} studies brittleness and verifier feedback on puzzles. Here we measure how removing the legal list affects validity and score while holding the starting board fixed.
+
+\section{Design}
+\subsection{Population and endpoint}
+We generate starts with python-chess 1.11.2 \cite{pythonchess}. Bishops occupy opposite colors and the king lies between the rooks. Position 518 is the orthodox arrangement. We enumerate all \numMoves{} legal first actions over 960 starts and score them using Stockfish 19 \cite{sf} with Chess960 enabled, MultiPV set to the legal count, depth 10, one thread, 32 MiB hash and a fresh search game per position. Incomplete action sets or inconsistent search depths fail validation.
+
+Define $V(s,a)$ as the engine's reported win fraction plus half its draw fraction from White's perspective. Loss for action $a$ in position $s$ is
+\[
+L(s,a)=\max_{b\in A(s)} V(s,b)-V(s,a).
+\]
+We report the uniform mean across 959 shuffled starts in percentage points. Engine WDL is a search-dependent proxy. It does not estimate the win probability of a person or a particular language model. We also measure centipawn (cp) loss and the fraction within 20 cp of the best engine evaluation, accepting ties. Invalid answers receive loss one and fail the near-best test. We separately compute loss on valid responses and compare e4 on exactly those starts.
+
+\subsection{Inference}
+Claude Haiku 5.5 and GPT-6 Luna receive a bordered Unicode diagram, Shredder-FEN, position ID, side to move and sorted legal UCI actions. We request one JSON field containing the move, with castling encoded as king to rook. No tools are offered. The local 9Router gateway receives a request for reasoning off, a 512-token completion limit and non-streamed responses. We leave temperature at the route default, check returned model names, log request hashes and count format failures without repair. Providers can add instructions, change versions and interpret resource parameters differently. The names describe endpoints observed on December 12, 2026. Exact weights and internal compute are unavailable.
+
+We collect 250 requests per endpoint on 32 development starts, including 26 duplicate prompts. We reuse the original full decision on each development start and collect the other 928 decisions per endpoint. The castling task adds 304 requests and a follow-up adds 256 repeated decisions per endpoint. Across both models this gives 3,476 requests. Across both routes the gateway reported \inputCount{} input and \outputCount{} output tokens. We did not train or update either language model. These initial calls precede the follow-up studies below.
+
+\subsection{Comparators}
+Uniform play averages loss exactly over legal actions within each start. A heuristic grants two points for developing a minor piece, two for occupying a central square and one per central square attacked by the moved piece. Lexicographically largest UCI breaks ties. We also run unrestricted Stockfish with a 1,000-node budget. It shares the evaluator family, making it a favorable search comparator. The two constant policies always play e4 and d4 respectively.
+
+\subsection{Learning a board-dependent default}
+A fixed policy might perform well because few opportunities for improvement exist. To measure attainable improvement, a linear model chooses between e4 and d4. It predicts their depth-10 centipawn difference using one indicator per back-rank file and piece type (40 features). We minimize squared error plus ten times the squared coefficient norm with an unpenalized intercept. A nonnegative prediction selects e4. We group mirrored ranks by their lexicographically smaller representation and assign groups by SHA-256 modulo ten. Each shuffled start is scored using a fit from the other nine folds. The policy receives engine supervision in training and no search at inference. This comparison tests whether simple board features carry useful information. It does not match the training budgets of the systems.
+
+\section{First decisions}
+\input{policies}
+Comparing only to random play risks attributing the benefit of an opening preference to board-specific computation. Table~\ref{tab:policies} separates output validity from quality among valid choices. The single orthodox control yielded \controlA{} and \controlB{} for Haiku and Luna, respectively. One observation per endpoint cannot estimate a distribution of standard play.
+
+\subsection{When does departure help?}
+For each valid response we subtract the model loss from the loss for e4 on that start. Where the actions coincide, the difference is zero. Mean gain among valid decisions therefore equals the fraction of valid departures multiplied by mean gain on those departures. This distinguishes rarely adapting from adapting poorly.
+\input{departures}
+\input{heatmap}
+
+The two models beat uniform play, yet neither improves on the e4 policy averaged over the observed shuffled starts. Haiku's illegal or malformed responses account for much of its deficit. Among legal responses its deficit falls to 0.12 points when compared on the same boards. This distinction matters because interface reliability and chess quality can change the ordering of two models.
+
+A post hoc stress subset contains all 43 shuffled starts in which e4 loses at least 100 cp at depth 10. Selection favors departures by construction. We compare these to 43 others chosen by a fixed hash. The full depth-12 follow-up includes both sets.
+\input{stress}
+
+The models sometimes depart from e4 precisely where it is expensive. On the stress subset Haiku improves on 10 of its 12 departures and Luna on 17 of 19 at depth 10. The higher search depth retains 10 and 16 improvements respectively. Both still choose e4 more often than they depart from it on these boards.
+
+As a separate sensitivity test we run fresh depth-16 searches, restricting the root to one candidate at a time, on every valid departure and the corresponding e4 action. This yields 954 distinct position--action evaluations after deduplication. Mean gain per departure remains negative for both endpoints ($-0.80$ and $-0.85$ points). The deeper search only compares these two actions. It cannot establish optimality.
+
+\subsection{Search sensitivity and achievable gains}
+\input{depth}
+\input{robust}
+All 16 constant pawn actions are included in the supplement. The best average constant at both depths was e4. The fitted policy establishes that choosing between just two moves can improve on this constant. Its labels come from the same engine family used for assessment, so its advantage is specific to this evaluation.
+
+\subsection{Distance from standard chess}
+\input{distance}
+An apparent familiarity effect also arises for a policy that never reads the board. We count files on which the starting piece type differs from the orthodox arrangement. For the 14 closest shuffled starts, mean e4 loss is 1.15 points. On the 95 most distant starts it rises to 7.11 points. Luna moves from 1.15 to 6.82 on the same groups. In fact, uniform random play loses 6.46 points in the most distant group. The value of a fixed opening prior varies substantially across positions. A rise in model loss alone does not separate recall of opening theory from this change in the quality of conventional moves. The distance measure is structural and does not estimate empirical training frequency.
+
+\subsection{Sensitivity to start selection}
+We sample common sets of shuffled starts without replacement 5,000 times per size and recompute the paired loss difference. Samples of eight starts give the same direction as the census in \eightShare{} of trials. At 128 starts this fraction is \largeShare{}. The census removes uncertainty from position selection. Sampling these same responses cannot reveal how often independent inference runs would reverse the ordering.
+\input{sampling}
+
+\ifdefined\compactStudy
+Predicting difficulty also need not improve estimates of a difference. Stratifying a 32-start sample by e4 loss preserves the full ordering in about 64\% of draws, similar to simple sampling (Appendix~\ref{ap:transfer}).
+\else
+\subsection{Can we predict difficult starts?}
+\input{transfer}
+\fi
+
+\section{Interface and rules}
+\subsection{Choice presentation}
+On development boards we reverse the options, deterministically permute them, suppress the position ID, or retain just one representation (FEN, diagram or piece coordinates). All six conditions retain the legal list. We compare each intervention to the original move and compare a repeat of the original prompt to that same move. We restrict both comparisons to starts with three valid answers. This measures ordinary variation without assuming deterministic decoding.
+\input{switches}
+On Haiku, reversing the list changed 10 of 26 choices, compared with five changes when repeating the same prompt. Luna changed 13 choices on reversal and 15 on exact repetition. Comparing only different prompts would therefore exaggerate the evidence for an order effect.
+
+We formed the public split before model evaluation by interleaving seeded starts within strata defined by king file and immediate castling legality, excluding development starts. We followed the development analysis with two additional requests for each of the 128 preassigned public starts, keeping the prompt byte-identical. We average loss across all three calls per start and resample whole starts 5,000 times. The central 95\% ranges are descriptive. The new calls share the same endpoints, and possible caching prevents an assumption of independence.
+\input{repeated}
+Pairwise disagreement in valid triples was 12.7\% for Haiku and 51.6\% for Luna. The repeat panel again favors the constant e4 policy on average. For Luna the resampling range straddles zero. This highlights how small changes in position selection or inference can affect claims about strategic adaptation.
+A switch may be harmless if moves are near-equivalent. The artifact includes paired changes in loss and ranges obtained by resampling development starts. These small comparisons share boards and we do not select a winning prompt.
+
+\subsection{Matched follow-up}
+On 128 public boards we interleave nine fresh requests per board and endpoint in seeded order. They include two identical full prompts, the six development interventions and a condition without a legal list. Table~\ref{tab:interfaces} scores every answer. For each intervention, excess switching subtracts repeat disagreement from intervention disagreement using the same original and valid triples. Positive values indicate additional action changes. They can reflect near ties. The supplement also reports paired loss changes conditional on validity.
+\input{interfaces}
+Withholding the legal list increases Haiku's invalid count from 1 to 61, including 59 parsed strings outside the legal set. For the 66 boards where both answers are valid, the loss change is only $+0.51$ points. This subset is selected by success on both tasks. Luna supplies valid moves in all 128 cases with and without the list. Reversing the list increases switching by 21.8 points above repeat variation for Haiku but the difference in mean loss is only $+0.47$ points. A change in action need not be a tactical error.
+
+\subsection{Can models distinguish e4 from d4?}
+We take 64 starts favoring each pawn push by at least 30 cp at depth 10, selecting by seeded hash outside the development and confirmation partitions. We withhold the ID and request a choice between just these two moves in both orders. A constant scores 50\% on this balanced test. We average the two indicators within each start, then resample starts within each preference class, keeping both orders together. An invalid response is wrong. For the sensitivity analysis, we exclude ties and reversals at depth 12 and average the two class recalls equally.
+\input{choices}
+\input{recognition}
+Both endpoint ranges include 50\%. These intervals do not establish equivalence. The cross-fitted ridge rule selects the higher-scoring push on 112 of 128 boards. A post hoc check withholding this entire panel and its file reflections from fitting gives 113 correct choices after training on the other 737 shuffled boards. This is an engine-supervised comparison. It shows that the chosen labels are predictable from board features.
+
+This task measures discrimination when the alternatives are supplied. Spontaneous deviations in the census also require proposing the alternative.
+
+\subsection{Castling counterfactuals}
+Minimal boards contain a king, friendly rook and opposing king. For each feasible starting king file and distinct rook file we construct examples of both colors. We pair a legal position with the same placement and move after removing the castling right. Additional negatives place the king in check or attack a transit square where constructible. The model receives FEN and proposed UCI move, without a legal list. Invalid boolean JSON answers count as errors. This tests rule recognition. The synthetic positions need not occur frequently in play.
+
+There are 84 positives and 220 negatives. Always answering illegal achieves 72.4\% accuracy and 50\% balanced accuracy. We report both class recalls and success on both members of the 84 rights pairs.
+\input{rules}
+Haiku's overall accuracy falls just below the always-illegal baseline even though its balanced accuracy exceeds chance. Its eleven malformed answers remain in the denominator. Luna answered all items in the requested format, yet it correctly resolved fewer than two in five paired changes in castling rights.
+Paired correctness requires recognizing a legal action and rejecting its unavailable counterpart. Reporting overall accuracy alone could conceal a preference for rejecting moves.
+
+\section{Extended play}
+\subsection{Prospective pilot}
+We sampled 32 starts from the public partition by seeded hash. Both endpoints played both colors against Fairy-Stockfish 14.0.1 at strength settings 900 and 1200 with the same 10,000-node budget. These numbers are engine settings without any human rating interpretation. Twelve starts chosen in advance continued to termination or 200 plies. The other 20 stopped at 16 plies if still in progress. Censored games have no outcome. No archived orthodox game matched these exact configurations. We collected four 16-ply controls at position 518 for each endpoint, opponent and color. These repeat one position and cannot represent a distribution of orthodox opening theory.
+
+The BAML game interface provides board, history and legal moves and allows up to three attempts per decision. We requested reasoning off, 512 tokens and temperature zero on Haiku, leaving temperature unspecified on Luna. Fairy-Stockfish can vary its replies. The study uses different prompts and retries from the one-shot task, so results should not be pooled.
+\input{accounting}
+
+We search isolated positions before and after each model move at Stockfish depth 12, using single principal variations. We clip moving-side score increases to zero loss. Absolute loss differs from the multi-action census. Average available decisions per game, then match on color and opponent. Subtract the corresponding orthodox cell mean and average observed cells equally within each shuffled start, then average starts equally. Resample 32 starts jointly across cells and independently resample the four orthodox repeats per cell, using each cell mean once across the whole draw. We report central 95\% ranges from 5,000 draws conditional on the pilot. Controls are sparse. The first four moves per side form the primary window, selected from earlier archival work. The later window is exploratory and conditional on survival.
+\input{prospective}
+\input{completion}
+The supplement also reports signed search changes, censoring and complete-window sensitivity. Full-game outcomes can saturate against these opponents, limiting the resolution of win rates.
+
+\ifdefined\compactStudy
+\subsection{Historical comparison}
+We independently replayed 730 archival games. Twenty orthodox and 46 shuffled games match on player configuration, protocol, color and opponent. All seven configurations have greater early loss on shuffled boards, but only one does in moves 5--8. These exploratory comparisons include only four shuffled starts. An additional 367 usable games from LLM Chess provide context separately because every retained model plays Black and the protocol differs. Appendix~\ref{ap:archive} documents window selection, attrition, engine variability and rating sensitivity.
+\else
+\subsection{Historical comparison}
+\input{archive}
+\fi
+
+\section{Limitations and conclusion}
+The census covers initial White decisions from two endpoint configurations. The follow-up uses the same services. Presentation and forced-choice analyses are exploratory and share starts. Our local analysis seal is not a public preregistration. Calls may be cached. We retain parsed decisions and response hashes in place of private payloads, limiting independent diagnosis of malformed outputs. WDL compression, correlated search biases, synthetic castling examples and selection of archival controls constrain interpretation. No intervention establishes training exposure. Model outputs alone do not establish internal reasoning processes.
+
+The shared legal pawn moves in Chess960 give a simple paired test of whether a policy gains by inspecting the board. We recommend publishing default-policy gains, invalid-response rates, sensitivity to presentation and position coverage alongside results of extended play.
+
+\section*{Disclosure}
+Language models assisted with software, analysis and manuscript preparation. The evaluated endpoints supplied chess responses. We used public game records and generated positions without recruiting human participants. Misrepresenting internal ratings as human strength is a foreseeable misuse. We limit reporting to the observed conditions.
+
+\begin{thebibliography}{99}
+\bibitem{llmchess} S. Kolasani et al., LLM CHESS: Benchmarking Reasoning and Instruction-Following in LLMs through Chess, arXiv:2512.01992, 2025.
+\bibitem{planning} J. Schultz et al., Mastering Board Games by External and Internal Planning with Language Models, arXiv:2412.12119, 2024.
+\bibitem{book} M. Rigaki and S. Garcia, Out of Book: Predicting Human Chess Moves When Opening Theory Disappears, arXiv:2612.07598, 2026.
+\bibitem{complex} M. Barthelemy, Not all Chess960 positions are equally complex, arXiv:2512.14319, 2025.
+\bibitem{priors} L. S. Pleiss, M. Schiffer and R. K. von Weizsaecker, Disentangling generalization and memorization in large language models using chess, arXiv:2601.16823, 2026.
+\bibitem{brittle} E. Tang, Generalization or Memorization? Brittleness Testing for Chess-Trained Language Models, arXiv:2605.17565, 2026.
+\bibitem{pythonchess} N. Fiekas, python-chess, version 1.11.2, \url{https://python-chess.readthedocs.io/}.
+\bibitem{sf} Stockfish developers, Stockfish 19, \url{https://stockfishchess.org/}.
+\bibitem{davidson} R. R. Davidson, On extending the Bradley--Terry model to accommodate ties in paired comparison experiments, J. American Statistical Association, 65(329), 317--328, 1970.
+\end{thebibliography}
+
+\ifdefined\compactStudy
+\clearpage
+\appendix
+\section{Can we predict difficult starts?}\label{ap:transfer}
+\input{transfer}
+
+\section{Historical comparison}\label{ap:archive}
+\input{archive}
+\fi

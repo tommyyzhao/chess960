@@ -1,0 +1,365 @@
+{
+  "engine": "4f75fb47deaa8a29ddaaae206ab5edc6ebdfa9441e0e0fca3f15b95d9dae1c0f",
+  "games": [
+    {
+      "black": "cx/gpt-6.3-astra(low)",
+      "forfeit": null,
+      "game": 12,
+      "position": 535,
+      "reason": "max_moves",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "c7d6",
+            "a2a3",
+            "d6d5",
+            "a3a4",
+            "c3c4",
+            "a4a3"
+          ],
+          "score_white": "+619",
+          "white_expectation": 1.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "c7d6",
+            "a2a3",
+            "d6d5",
+            "a3a4",
+            "c3c4",
+            "a4a3"
+          ],
+          "score_white": "+619",
+          "white_expectation": 1.0
+        }
+      ],
+      "white": "cx/gpt-6.2-sol(low)",
+      "winner": "draw"
+    },
+    {
+      "black": "FSF-Elo900-10000n",
+      "forfeit": "white",
+      "game": 35,
+      "position": 861,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "e6e7",
+            "g7g8",
+            "g2g3",
+            "g8c8",
+            "h1d5",
+            "c5d6"
+          ],
+          "score_white": "+1004",
+          "white_expectation": 1.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "e6e7",
+            "g7e7",
+            "d6e7",
+            "c5e7",
+            "g2g3",
+            "e7f6"
+          ],
+          "score_white": "+1141",
+          "white_expectation": 1.0
+        }
+      ],
+      "white": "cc/claude-opus-5-5(none)",
+      "winner": "black"
+    },
+    {
+      "black": "Stockfish-Elo1320-10000n",
+      "forfeit": null,
+      "game": 45,
+      "position": 477,
+      "reason": "max_moves",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "e4d5",
+            "a3a8",
+            "d5d6",
+            "a8a6",
+            "d6d7",
+            "a6h6"
+          ],
+          "score_white": "-46",
+          "white_expectation": 0.4765
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "e4e5",
+            "a1a2",
+            "e5d5",
+            "a3a6",
+            "d5c5",
+            "a2b3"
+          ],
+          "score_white": "0",
+          "white_expectation": 0.5
+        }
+      ],
+      "white": "cx/gpt-6.3-astra(low)",
+      "winner": "draw"
+    },
+    {
+      "black": "FSF-Elo900-10000n",
+      "forfeit": "white",
+      "game": 51,
+      "position": 477,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "f2f3",
+            "g7g5",
+            "d3c5",
+            "e6c4",
+            "e4f5",
+            "e7e6"
+          ],
+          "score_white": "+737",
+          "white_expectation": 1.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "d3b4",
+            "h8g8",
+            "f2f4",
+            "e6h3",
+            "e4d3",
+            "b5d6"
+          ],
+          "score_white": "+812",
+          "white_expectation": 1.0
+        }
+      ],
+      "white": "cc/claude-opus-5-5(none)",
+      "winner": "black"
+    },
+    {
+      "black": "cc/claude-opus-5-5(none)",
+      "forfeit": "black",
+      "game": 52,
+      "position": 477,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "h8h6",
+            "d2d4",
+            "h6f6",
+            "f1e2",
+            "h2g2",
+            "e2d3"
+          ],
+          "score_white": "-1854",
+          "white_expectation": 0.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "h8h6",
+            "d2d4",
+            "h6f6",
+            "f1e2",
+            "h2g2",
+            "e2d3"
+          ],
+          "score_white": "#-12",
+          "white_expectation": 0.0
+        }
+      ],
+      "white": "FSF-Elo900-10000n",
+      "winner": "white"
+    },
+    {
+      "black": "FSF-Elo900-10000n",
+      "forfeit": "white",
+      "game": 59,
+      "position": 592,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "b2b4",
+            "e5a1",
+            "b4c5",
+            "d6c5",
+            "d5d6",
+            "f7g7"
+          ],
+          "score_white": "-630",
+          "white_expectation": 0.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "b2b4",
+            "h1a1",
+            "b4c5",
+            "d6c5",
+            "d5d6",
+            "e5g7"
+          ],
+          "score_white": "-662",
+          "white_expectation": 0.0
+        }
+      ],
+      "white": "cc/claude-opus-5-5(none)",
+      "winner": "black"
+    },
+    {
+      "black": "cc/claude-opus-5-5(none)",
+      "forfeit": "black",
+      "game": 60,
+      "position": 592,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "c3a4",
+            "c1a3",
+            "b6b5",
+            "g3g4",
+            "f6d4",
+            "a8f3"
+          ],
+          "score_white": "+327",
+          "white_expectation": 1.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "c3a4",
+            "g3g4",
+            "f6c3",
+            "c1d1",
+            "b6b5",
+            "a8f3"
+          ],
+          "score_white": "+299",
+          "white_expectation": 1.0
+        }
+      ],
+      "white": "FSF-Elo900-10000n",
+      "winner": "white"
+    },
+    {
+      "black": "FSF-Elo900-10000n",
+      "forfeit": "white",
+      "game": 67,
+      "position": 894,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "e8e6"
+          ],
+          "score_white": "#+1",
+          "white_expectation": 1.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "e8e6"
+          ],
+          "score_white": "#+1",
+          "white_expectation": 1.0
+        }
+      ],
+      "white": "cc/claude-opus-5-5(none)",
+      "winner": "black"
+    },
+    {
+      "black": "cc/claude-opus-5-5(none)",
+      "forfeit": "black",
+      "game": 68,
+      "position": 894,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "g2c2",
+            "a3b4",
+            "c2c4",
+            "b4a5",
+            "c4b5"
+          ],
+          "score_white": "#-3",
+          "white_expectation": 0.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "g2c2",
+            "a3b4",
+            "c2c4",
+            "b4a5",
+            "c4b5"
+          ],
+          "score_white": "#-3",
+          "white_expectation": 0.0
+        }
+      ],
+      "white": "FSF-Elo900-10000n",
+      "winner": "white"
+    },
+    {
+      "black": "cc/claude-opus-5-5(none)",
+      "forfeit": "black",
+      "game": 76,
+      "position": 422,
+      "reason": "too_many_wrong_actions",
+      "scores": [
+        {
+          "depth": 16,
+          "pv": [
+            "e4e6",
+            "b5b7",
+            "g8h8",
+            "b2c3",
+            "c7c5",
+            "b7c7"
+          ],
+          "score_white": "+646",
+          "white_expectation": 1.0
+        },
+        {
+          "depth": 20,
+          "pv": [
+            "e4e6",
+            "b5b7",
+            "g8h8",
+            "b2c3",
+            "e6e5",
+            "b7c7"
+          ],
+          "score_white": "+693",
+          "white_expectation": 1.0
+        }
+      ],
+      "white": "FSF-Elo900-10000n",
+      "winner": "white"
+    }
+  ],
+  "hash_mb": 64,
+  "threads": 1
+}

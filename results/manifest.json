@@ -1,8 +1,8 @@
 {
   "dataset": "chess960-llm-leaderboard",
   "schema_version": 3,
-  "generated_at_utc": "2026-12-13T23:00:07.924812Z",
-  "total_games": 930,
+  "generated_at_utc": "2026-12-15T05:35:02.471163Z",
+  "total_games": 931,
   "suite_size": 41,
   "positions_covered": 37,
   "models": [
@@ -53,6 +53,7 @@
     "gemini/gemini-3.6-flash(minimal)",
     "minimax/MiniMax-M3.1-Flash(high)",
     "minimax/MiniMax-M3.1-Flash(low)",
+    "minimax/MiniMax-M4(minimal)",
     "mistral/deepseek-v4-1-flash-1017(high)",
     "mistral/deepseek-v4-1-flash-1017(low)",
     "mistral/zai-glm-5-3(high)",
@@ -156,6 +157,7 @@
     "games_v3/game_0_FSF-Elo900-10000n_vs_cx__gpt-6-luna_low_.json",
     "games_v3/game_0_FSF-Elo900-10000n_vs_cx__gpt-6-luna_medium_.json",
     "games_v3/game_0_FSF-Elo900-10000n_vs_cx__gpt-6-luna_minimal_.json",
+    "games_v3/game_0_FSF-Elo900-10000n_vs_minimax__MiniMax-M4_minimal_.json",
     "games_v3/game_0_FSF-Elo900-10000n_vs_mistral__zai-glm-5-3-flash_high_.json",
     "games_v3/game_0_FSF-Elo900-10000n_vs_mistral__zai-glm-5-3-flash_low_.json",
     "games_v3/game_0_FSF-Elo900-10000n_vs_mistral__zai-glm-5-3_high_.json",

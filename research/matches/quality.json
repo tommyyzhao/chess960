@@ -1,0 +1,84 @@
+{
+  "settings": {
+    "depth": 12,
+    "engine": "4f75fb47deaa8a29ddaaae206ab5edc6ebdfa9441e0e0fca3f15b95d9dae1c0f",
+    "hash_mb": 32,
+    "method": "65eff5dc9b68ed9acf35351585850fcae439ee6b8c5ae8f60c17b1bf2676c0d9",
+    "python_chess": "1.11.2",
+    "threads": 1
+  },
+  "windows": {
+    "cc/claude-opus-5-5(none)": {
+      "1–4": {
+        "games": 22,
+        "loss_points": 10.974431818181818
+      },
+      "21+": {
+        "games": 15,
+        "loss_points": 3.8480444726534953
+      },
+      "5–8": {
+        "games": 22,
+        "loss_points": 9.930681818181817
+      },
+      "9–20": {
+        "games": 21,
+        "loss_points": 13.631590136054424
+      }
+    },
+    "cx/gpt-6.2-astra(low)": {
+      "1–4": {
+        "games": 22,
+        "loss_points": 10.303977272727273
+      },
+      "21+": {
+        "games": 14,
+        "loss_points": 1.610877884703665
+      },
+      "5–8": {
+        "games": 22,
+        "loss_points": 9.633522727272727
+      },
+      "9–20": {
+        "games": 22,
+        "loss_points": 4.741098484848485
+      }
+    },
+    "cx/gpt-6.2-sol(low)": {
+      "1–4": {
+        "games": 22,
+        "loss_points": 14.219886363636363
+      },
+      "21+": {
+        "games": 18,
+        "loss_points": 1.6933162683025524
+      },
+      "5–8": {
+        "games": 22,
+        "loss_points": 5.365909090909091
+      },
+      "9–20": {
+        "games": 22,
+        "loss_points": 8.615277777777779
+      }
+    },
+    "cx/gpt-6.3-astra(low)": {
+      "1–4": {
+        "games": 22,
+        "loss_points": 8.700000000000001
+      },
+      "21+": {
+        "games": 21,
+        "loss_points": 1.0986936186874612
+      },
+      "5–8": {
+        "games": 22,
+        "loss_points": 8.194886363636364
+      },
+      "9–20": {
+        "games": 22,
+        "loss_points": 3.619886363636364
+      }
+    }
+  }
+}

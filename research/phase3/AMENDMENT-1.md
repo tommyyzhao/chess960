@@ -1,0 +1,5 @@
+# Phase 3 compatibility amendment 1
+
+The four-route roster first attempted the primary interface on 12 December 2026 UTC. Both Astra versions returned HTTP 400 for unsupported reasoning effort none, each on four requests. The eight gateway error lines at 22:44:31–32 UTC agree with the eight pending keys. The usage ledger at that time contains six Opus and four Sonnet completions and no Astra usage. No Astra responses were received or scored. None of the ten Claude choices was inspected. Retain all ten unchanged.
+
+Before any Astra completion, designate a separate low-effort stratum for the two Astra services. Their error messages explicitly list low as the minimum accepted effort. Keep the Claude stratum at requested effort none. Keep all original prompts, order, maximum requested output, scoring, four routes, token rates, deadlines and total budget. Do not combine effort strata as a controlled model-strength ranking. The original launch, eight rejections and this dated amendment remain part of the audit. This is a local protocol amendment following an interface failure, not a public preregistration.

@@ -1,0 +1,245 @@
+{
+  "models": {
+    "cc/claude-opus-5-5": {
+      "depth": {
+        "10": {
+          "excess_e4": 0.005851,
+          "excess_ridge": 0.018336,
+          "legal_only_excess_e4": 0.002814,
+          "loss": 0.0449,
+          "valid": 956
+        },
+        "12": {
+          "excess_e4": 0.00525,
+          "excess_ridge": 0.017436,
+          "legal_only_excess_e4": 0.002198,
+          "loss": 0.041586,
+          "valid": 956
+        }
+      },
+      "disagreement": 0.232804,
+      "primary": {
+        "confirmation": 0.003441,
+        "invalid": 3,
+        "orthodox": 0.0,
+        "primary": 0.005851
+      },
+      "refusals": 0,
+      "repeats": {
+        "delta": 0.006048,
+        "n": 128,
+        "resampling_range": [
+          -0.002219,
+          0.015944
+        ]
+      },
+      "usage": {
+        "input": 2967908,
+        "micro_usd": 12220172,
+        "output": 17427,
+        "over512": 0,
+        "requests": 1216
+      },
+      "valid_triples": 126
+    },
+    "cc/claude-sonnet-5-5": {
+      "depth": {
+        "10": {
+          "excess_e4": 0.000192,
+          "excess_ridge": 0.012677,
+          "legal_only_excess_e4": 0.000192,
+          "loss": 0.039241,
+          "valid": 959
+        },
+        "12": {
+          "excess_e4": 0.000564,
+          "excess_ridge": 0.01275,
+          "legal_only_excess_e4": 0.000564,
+          "loss": 0.036899,
+          "valid": 959
+        }
+      },
+      "disagreement": 0.067708,
+      "primary": {
+        "confirmation": 0.001566,
+        "invalid": 0,
+        "orthodox": 0.0,
+        "primary": 0.000192
+      },
+      "refusals": 0,
+      "repeats": {
+        "delta": 0.000891,
+        "n": 128,
+        "resampling_range": [
+          -0.003418,
+          0.007091
+        ]
+      },
+      "usage": {
+        "input": 2967908,
+        "micro_usd": 6106056,
+        "output": 17024,
+        "over512": 0,
+        "requests": 1216
+      },
+      "valid_triples": 128
+    },
+    "cx/gpt-6.2-astra": {
+      "depth": {
+        "10": {
+          "excess_e4": -0.01702,
+          "excess_ridge": -0.004535,
+          "legal_only_excess_e4": -0.01702,
+          "loss": 0.022029,
+          "valid": 959
+        },
+        "12": {
+          "excess_e4": -0.014669,
+          "excess_ridge": -0.002483,
+          "legal_only_excess_e4": -0.014669,
+          "loss": 0.021666,
+          "valid": 959
+        }
+      },
+      "disagreement": 0.244792,
+      "primary": {
+        "confirmation": -0.012945,
+        "invalid": 0,
+        "orthodox": 0.0,
+        "primary": -0.01702
+      },
+      "refusals": 0,
+      "repeats": {
+        "delta": -0.020447,
+        "n": 128,
+        "resampling_range": [
+          -0.028266,
+          -0.013346
+        ]
+      },
+      "usage": {
+        "input": 1459933,
+        "micro_usd": 12531304,
+        "output": 21296,
+        "over512": 0,
+        "requests": 1216
+      },
+      "valid_triples": 128
+    },
+    "cx/gpt-6.3-astra": {
+      "depth": {
+        "10": {
+          "excess_e4": -0.016802,
+          "excess_ridge": -0.004318,
+          "legal_only_excess_e4": -0.016802,
+          "loss": 0.022247,
+          "valid": 959
+        },
+        "12": {
+          "excess_e4": -0.01516,
+          "excess_ridge": -0.002973,
+          "legal_only_excess_e4": -0.01516,
+          "loss": 0.021176,
+          "valid": 959
+        }
+      },
+      "disagreement": 0.25,
+      "primary": {
+        "confirmation": -0.01393,
+        "invalid": 0,
+        "orthodox": 0.0,
+        "primary": -0.016802
+      },
+      "refusals": 0,
+      "repeats": {
+        "delta": -0.017176,
+        "n": 128,
+        "resampling_range": [
+          -0.02452,
+          -0.010474
+        ]
+      },
+      "usage": {
+        "input": 1513181,
+        "micro_usd": 14389808,
+        "output": 57109,
+        "over512": 0,
+        "requests": 1216
+      },
+      "valid_triples": 128
+    }
+  },
+  "roster": {
+    "amendment_sha256": "98e107d16fe88fba35a6588d5796da12aeadbd60f4ceb389d61df3236c4c3232",
+    "budget_micro_usd": 120000000,
+    "deadline": "2026-12-13T22:44:30.477275+00:00",
+    "identity": "dated gateway aliases, no verified weight revisions",
+    "max_message_bytes": 860,
+    "max_posts_per_route": 1500,
+    "maximum_requested_output": 512,
+    "pack": "four",
+    "primary": [
+      "cc/claude-sonnet-5-5",
+      "cx/gpt-6.3-astra",
+      "cc/claude-opus-5-5",
+      "cx/gpt-6.2-astra"
+    ],
+    "prompt_order": "a70c59c19d8ecca877585943e7decec12f60354d301ffe827da72b0feff29717",
+    "quota_floor": 0.25,
+    "rate_unit": "reference USD per million reported input/output tokens, no discounts",
+    "rates": {
+      "cc/claude-opus-5-5": [
+        4,
+        20
+      ],
+      "cc/claude-sonnet-5-5": [
+        2,
+        10
+      ],
+      "cx/gpt-6.2-astra": [
+        8,
+        40
+      ],
+      "cx/gpt-6.3-astra": [
+        8,
+        40
+      ]
+    },
+    "reasoning_effort": {
+      "cc/claude-opus-5-5": "none",
+      "cc/claude-sonnet-5-5": "none",
+      "cx/gpt-6.2-astra": "low",
+      "cx/gpt-6.3-astra": "low"
+    },
+    "responses_per_route": 1216,
+    "routes": [
+      "cc/claude-sonnet-5-5",
+      "cx/gpt-6.3-astra",
+      "cc/claude-opus-5-5",
+      "cx/gpt-6.2-astra"
+    ],
+    "runner_sha256": "e75534eaeba434b5f5b7e6b3073c59855c13d8a4d65f8dc43a7aa19cb5fda953",
+    "sampling": "route default",
+    "scoring_sha256": "33210eb00688cd9b95a1f7d0b66b0e8f9582a1f058f995f30ea6808031a1e0b6",
+    "start": "2026-12-12T22:44:30.477275+00:00",
+    "stop": "On unresolved transport, budget, quota, unknown usage, response identity mismatch, protocol drift or deadline. No performance-dependent stopping.",
+    "study_sha256": "8237efdaf7c49b3b2410a240d998f32588a00f97f6704d1dd556b2a4314c96ae",
+    "tools": false
+  },
+  "verified": {
+    "attempts": {
+      "cc/claude-opus-5-5": 1216,
+      "cc/claude-sonnet-5-5": 1216,
+      "cx/gpt-6.2-astra": 1224,
+      "cx/gpt-6.3-astra": 1221
+    },
+    "micro_usd": 45247340,
+    "seal": "71baff2c6471924b06ea5ce571f102526fb426d93408d7cd8ab3c718a0b042bb",
+    "summary": "d0f43bd06ffecdcc49266866b1052be5fedc3adccfadbf1678ccfd9d4d61703a",
+    "transport": {
+      "400 unsupported effort, see amendment 1": 8,
+      "9Router HTTP 503, stopping": 5
+    },
+    "verified": 4864
+  }
+}

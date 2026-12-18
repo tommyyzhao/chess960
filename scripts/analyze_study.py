@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Publication-grade statistical analysis & Stockfish depth-14 WPL/CPL audit
+"""Exploratory statistical analysis & Stockfish depth-14 WPL/CPL audit
 for the Chess960 LLM Benchmark within-model factorial study and Protocol v3 suite.
 
-Uses deterministic Stockfish 19 (Threads=1, Hash=64, UCI_Chess960=true, depth=14)
-to compute unclipped Win-Probability Loss (WPL) and Centipawn Loss (CPL) per LLM ply,
-paired within-model hypothesis tests (cluster-bootstrap CIs + exact sign/Wilcoxon tests),
+Uses Stockfish (Threads=1, Hash=64, UCI_Chess960=true, depth=14)
+to compute nonnegative logistic win-probability and centipawn loss proxies per LLM ply,
+paired within-model hypothesis tests (position-cluster bootstrap and exact sign tests),
 and clean JSON summaries for the leaderboard.
 
 Run with:
@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import glob
+import hashlib
 import json
 import math
 import os
@@ -229,6 +230,32 @@ def llm_perspective(g: dict[str, Any]) -> dict[str, Any] | None:
     }
 
 
+def audit_files(files: list[str], cache_path: Path, depth: int, workers: int, skip: bool) -> dict:
+    """Reuse only a matching evaluator, implementation, depth and game content."""
+    if skip:
+        return {}
+    sf_path = find_stockfish()
+    identity = {
+        "depth": depth, "chess": chess.__version__,
+        "engine": hashlib.sha256(Path(sf_path).read_bytes()).hexdigest(),
+        "code": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    }
+    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
+    prior = cache.get("games", {}) if cache.get("identity") == identity else {}
+    checksums = {f: hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in files}
+    rows = {f: prior[f] for f in files if f in prior and cache["checksums"].get(f) == checksums[f]}
+    todo = [f for f in files if f not in rows]
+    if todo:
+        with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
+            for res in ex.map(audit_one_game, [(f, depth, sf_path) for f in todo]):
+                rows[res["file"]] = res
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        temp = cache_path.with_suffix(".tmp")
+        temp.write_text(json.dumps(dict(identity=identity, checksums=checksums, games=rows), indent=2))
+        temp.replace(cache_path)
+    return rows
+
+
 def analyze_factorial(factorial_dir: Path, wpl_depth: int, workers: int, skip_wpl: bool) -> dict[str, Any]:
     protocols = ["v2_3tool", "v3_direct", "v3_direct_cot"]
     game_files: dict[str, list[str]] = {}
@@ -239,25 +266,7 @@ def analyze_factorial(factorial_dir: Path, wpl_depth: int, workers: int, skip_wp
         game_files[proto] = files
         all_files.extend(files)
 
-    cache_path = factorial_dir / "wpl_audit.json"
-    wpl_cache: dict[str, Any] = {}
-    if cache_path.exists():
-        try:
-            cached = json.loads(cache_path.read_text())
-            if cached.get("depth") == wpl_depth:
-                wpl_cache = cached.get("games", {})
-        except Exception:
-            wpl_cache = {}
-
-    if not skip_wpl:
-        todo = [f for f in all_files if f not in wpl_cache]
-        if todo:
-            sf_path = find_stockfish()
-            print(f"Auditing {len(todo)} factorial games with Stockfish depth={wpl_depth} ({workers} workers)...", flush=True)
-            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
-                for res in ex.map(audit_one_game, [(f, wpl_depth, sf_path) for f in todo]):
-                    wpl_cache[res["file"]] = res
-            cache_path.write_text(json.dumps({"depth": wpl_depth, "games": wpl_cache}, indent=2))
+    wpl_cache = audit_files(all_files, factorial_dir / "wpl_audit_v2.json", wpl_depth, workers, skip_wpl)
 
     # Build per-cell records keyed by (protocol, model, pos, color, opp)
     rows_by_proto: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -351,14 +360,15 @@ def analyze_factorial(factorial_dir: Path, wpl_depth: int, workers: int, skip_wp
             for (pr, m, pos, col, opp) in cell_index
             if pr == p_new and (p_base, m, pos, col, opp) in cell_index
         })
-        metrics_out: dict[str, Any] = {"paired_cells": len(keys)}
+        metrics_out: dict[str, Any] = {"paired_cells": len(keys), "unit": "start", "interpretation": "exploratory, unadjusted"}
         for metric in ["score", "completed", "first_try_legality", "turns_per_ply", "tokens_per_ply", "mean_wpl", "blunder_15_rate"]:
-            diffs = []
+            clusters = defaultdict(list)
             for k in keys:
                 a = cell_index[(p_new, *k)].get(metric)
                 b = cell_index[(p_base, *k)].get(metric)
                 if a is not None and b is not None:
-                    diffs.append(float(a) - float(b))
+                    clusters[k[1]].append(float(a) - float(b))
+            diffs = [statistics.mean(ds) for ds in clusters.values()]
             ci = paired_bootstrap_ci(diffs)
             pval = exact_sign_test_p(diffs)
             if ci is not None:
@@ -368,8 +378,8 @@ def analyze_factorial(factorial_dir: Path, wpl_depth: int, workers: int, skip_wp
                     "ci95_low": round(ci[1], 4),
                     "ci95_high": round(ci[2], 4),
                     "sign_test_p": round(pval, 5) if pval is not None else None,
-                    "wins_new": sum(1 for d in diffs if d > 1e-12),
-                    "wins_base": sum(1 for d in diffs if d < -1e-12),
+                    "positive_start_differences": sum(1 for d in diffs if d > 1e-12),
+                    "negative_start_differences": sum(1 for d in diffs if d < -1e-12),
                     "ties": sum(1 for d in diffs if abs(d) <= 1e-12),
                 }
         contrasts[name] = metrics_out
@@ -383,7 +393,7 @@ def analyze_factorial(factorial_dir: Path, wpl_depth: int, workers: int, skip_wp
         "by_model": by_model,
         "paired_contrasts": contrasts,
     }
-    out_path = factorial_dir / "summary.json"
+    out_path = factorial_dir / "summary_by_start.json"
     out_path.write_text(json.dumps(summary, indent=2) + "\n")
     print(f"Wrote {out_path} ({summary['total_games']} games across {len(models)} models x {len(protocols)} protocols)")
     return summary
@@ -395,52 +405,30 @@ def analyze_opening_gap(games_v3_dir: Path, out_dir: Path, wpl_depth: int, worke
     all_files = sorted(glob.glob(str(games_v3_dir / "game_*.json")))
     games_518: list[tuple[str, dict[str, Any]]] = []
     games_960: list[tuple[str, dict[str, Any]]] = []
-    models_with_518: set[str] = set()
-
+    # Keep the ordered players identical, including the engine budget and color.
     for f in all_files:
         g = json.loads(Path(f).read_text())
-        if g["position_id"] == 518:
-            games_518.append((f, g))
-            for s in ("white", "black"):
-                if g[f"{s}_kind"] == "llm":
-                    models_with_518.add(g[f"{s}_name"])
-        else:
-            games_960.append((f, g))
+        if {g["white_kind"], g["black_kind"]} != {"llm", "engine"}:
+            continue
+        side = "white" if g["white_kind"] == "llm" else "black"
+        if g.get(side + "_protocol") != "v3_direct":
+            continue
+        (games_518 if g["position_id"] == 518 else games_960).append((f, g))
 
-    # Audit all #518 games + up to 12 anchor-matched Chess960 games per model with #518
-    audit_targets: list[str] = [f for f, _ in games_518]
-    per_m_960: dict[str, list[str]] = defaultdict(list)
-    for f, g in games_960:
-        for s in ("white", "black"):
-            if g[f"{s}_kind"] == "llm" and g[f"{s}_name"] in models_with_518:
-                # Prefer games against engine anchors for apples-to-apples comparison
-                other_kind = g["black_kind" if s == "white" else "white_kind"]
-                if other_kind != "llm":
-                    per_m_960[g[f"{s}_name"]].append(f)
-    for m, flist in per_m_960.items():
-        for f in sorted(flist)[:12]:
-            if f not in audit_targets:
-                audit_targets.append(f)
+    def opponents(rows):
+        return {(g["white_name"], g["black_name"]) for _, g in rows}
 
-    cache_path = out_dir / "opening_gap_wpl.json"
-    wpl_cache: dict[str, Any] = {}
-    if cache_path.exists():
-        try:
-            cached = json.loads(cache_path.read_text())
-            if cached.get("depth") == wpl_depth:
-                wpl_cache = cached.get("games", {})
-        except Exception:
-            wpl_cache = {}
-
-    if not skip_wpl:
-        todo = [f for f in audit_targets if f not in wpl_cache]
-        if todo:
-            sf_path = find_stockfish()
-            print(f"Auditing {len(todo)} games for #518 vs Chess960 opening gap (depth={wpl_depth}, {workers} workers)...", flush=True)
-            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
-                for res in ex.map(audit_one_game, [(f, wpl_depth, sf_path) for f in todo]):
-                    wpl_cache[res["file"]] = res
-            cache_path.write_text(json.dumps({"depth": wpl_depth, "games": wpl_cache}, indent=2))
+    common = opponents(games_518) & opponents(games_960)
+    if not common:
+        raise ValueError("No comparable controls and shuffled games")
+    games_518, games_960 = [
+        [(f, g) for f, g in rows if (g["white_name"], g["black_name"]) in common]
+        for rows in (games_518, games_960)
+    ]
+    models_with_518 = {g[s + "_name"] for _, g in games_518 for s in ("white", "black") if g[s + "_kind"] == "llm"}
+    out_dir.mkdir(parents=True, exist_ok=True)
+    wpl_cache = audit_files([f for f, _ in games_518 + games_960], out_dir / "opening_gap_wpl_v2.json",
+                            wpl_depth, workers, skip_wpl)
 
     def collect_stats(model: str, file_games: list[tuple[str, dict[str, Any]]], engine_only: bool = True) -> dict[str, Any]:
         scores: list[float] = []
@@ -512,7 +500,6 @@ def analyze_opening_gap(games_v3_dir: Path, out_dir: Path, wpl_depth: int, worke
             agg_518_mid_cpl.append(s518["mid_median_cpl"])
             agg_960_mid_cpl.append(s960["mid_median_cpl"])
 
-    open_cpl_p = exact_sign_test_p(open_cpl_diffs)
     out = {
         "wpl_depth": wpl_depth,
         "models": models_sorted,
@@ -526,7 +513,7 @@ def analyze_opening_gap(games_v3_dir: Path, out_dir: Path, wpl_depth: int, worke
             "mean_opening_median_cpl_518": round(sum(agg_518_open_cpl) / len(agg_518_open_cpl), 1) if agg_518_open_cpl else None,
             "mean_opening_median_cpl_960": round(sum(agg_960_open_cpl) / len(agg_960_open_cpl), 1) if agg_960_open_cpl else None,
             "opening_cpl_worse_in_960_count": sum(1 for d in open_cpl_diffs if d > 0),
-            "opening_cpl_sign_test_p": round(open_cpl_p, 5) if open_cpl_p is not None else None,
+            "interpretation": "Matched configuration summaries only. Effort levels share model weights.",
             "mean_mid_wpl_518": round(sum(agg_518_mid) / len(agg_518_mid), 4) if agg_518_mid else None,
             "mean_mid_wpl_960": round(sum(agg_960_mid) / len(agg_960_mid), 4) if agg_960_mid else None,
             "mean_mid_median_cpl_518": round(sum(agg_518_mid_cpl) / len(agg_518_mid_cpl), 1) if agg_518_mid_cpl else None,
@@ -545,7 +532,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--factorial-dir", default="results/factorial")
     ap.add_argument("--games-v3-dir", default="results/games_v3")
-    ap.add_argument("--out-dir", default="results")
+    ap.add_argument("--out-dir", default="research/work/opening-gap")
     ap.add_argument("--opening-gap", action="store_true")
     ap.add_argument("--wpl-depth", type=int, default=14)
     ap.add_argument("--workers", type=int, default=6)

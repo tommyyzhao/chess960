@@ -1637,6 +1637,47 @@ function play_game(
     schema_version: int = GAME_LOG_SCHEMA_VERSION,
     checkpoint_path: string? = null,
 ) -> GameLog throws GameError {
+    match (
+        play_window(
+            position_id,
+            white,
+            black,
+            MAX_MOVES * 2,
+            schema_version = schema_version,
+            checkpoint_path = checkpoint_path,
+        )
+    ) {
+        let log: GameLog => log,
+        let partial: CensoredOpening => throw BridgeError {
+            message: "unexpected censored game",
+        },
+    }
+}
+
+// An administratively stopped opening cannot be decoded as a game or counted as a draw.
+class CensoredOpening {
+    status: "censored",
+    position_id: int,
+    white_name: string,
+    black_name: string,
+    start_fen: string,
+    final_fen: string,
+    plies: PlyRecord[],
+}
+
+function play_window(
+    position_id: int,
+    white: Player,
+    black: Player,
+    stop_ply: int,
+    schema_version: int = PROTOCOL_V3_SCHEMA_VERSION,
+    checkpoint_path: string? = null,
+) -> GameLog | CensoredOpening throws GameError {
+    if (stop_ply < 1 || stop_ply > MAX_MOVES * 2) {
+        throw baml.errors.InvalidArgument {
+            message: "invalid stopping ply",
+        };
+    }
     let started = baml.time.Instant.now();
     let bridge = ChessBridge.open();
     defer { bridge.close() }
@@ -1681,7 +1722,12 @@ function play_game(
         }
     }
 
-    while (ply < MAX_MOVES * 2) {
+    if (ply > stop_ply) {
+        throw baml.errors.InvalidArgument {
+            message: "checkpoint exceeds requested window",
+        };
+    }
+    while (ply < stop_ply) {
         let active = match (turn) {
             "white" => white,
             "black" => black,
@@ -1774,6 +1820,17 @@ function play_game(
         }
     }
 
+    if (reason == "max_moves" && stop_ply < MAX_MOVES * 2) {
+        return CensoredOpening {
+            status: "censored",
+            position_id: position_id,
+            white_name: white.name(),
+            black_name: black.name(),
+            start_fen: start.fen,
+            final_fen: current_fen,
+            plies: plies,
+        };
+    }
     let pgn = bridge.export_pgn(
         start.fen,
         moves_uci,

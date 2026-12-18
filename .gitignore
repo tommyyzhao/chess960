@@ -8,3 +8,16 @@ leaderboard/tzmt-poster.jpg
 results/games/.checkpoints/
 results/games_v3/.checkpoints/
 results/factorial/.checkpoints/
+# research data lives in ~/Projects/private-archives/opensource/chess960 (symlinked back)
+research/work
+research/output
+research/dataset
+research/phase3/decisions.csv
+research/matches/games.json
+*.zip
+research/**/*.pdf
+.ruff_cache/
+research/.venv/
+*.aux
+*.log
+*.out

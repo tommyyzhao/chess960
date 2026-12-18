@@ -1,0 +1,615 @@
+{
+  "board_only": {
+    "cc/claude-opus-5-5(none)": {
+      "ci_high": 943.0403288468158,
+      "ci_low": -391.0520487088515,
+      "elo": 275.9941400689822,
+      "games": 14
+    },
+    "cx/gpt-6.2-astra(low)": {
+      "ci_high": 1502.4021503713905,
+      "ci_low": 1079.106375861854,
+      "elo": 1290.7542631166223,
+      "games": 22
+    },
+    "cx/gpt-6.2-sol(low)": {
+      "ci_high": 1441.7599309536404,
+      "ci_low": 1042.5080167233887,
+      "elo": 1242.1339738385145,
+      "games": 21
+    },
+    "cx/gpt-6.3-astra(low)": {
+      "ci_high": 2162.5572614165394,
+      "ci_low": 1640.1451084848504,
+      "elo": 1901.351184950695,
+      "games": 20
+    }
+  },
+  "config": {
+    "baml": "baml wrapper 0.4.0\nbaml-cli 0.26.0",
+    "binaries": {
+      "fairy-stockfish": "6b0678785606c67ca613c50ad11baae5f1c8ce0e3cce62392df4110782fe1459",
+      "stockfish": "4f75fb47deaa8a29ddaaae206ab5edc6ebdfa9441e0e0fca3f15b95d9dae1c0f"
+    },
+    "cap": 74750000,
+    "efforts": {
+      "cc/claude-opus-5-5": "none",
+      "cx/gpt-6.2-astra": "low",
+      "cx/gpt-6.2-sol": "low",
+      "cx/gpt-6.3-astra": "low"
+    },
+    "engines": {
+      "fsf1200": "FSF-Elo1200-10000n",
+      "fsf900": "FSF-Elo900-10000n",
+      "sf1320": "Stockfish-Elo1320-10000n",
+      "sf1600": "Stockfish-Elo1600-10000n"
+    },
+    "hashes": {
+      "baml_src/ns_agents/players.baml": "93639a73a90a73a0e65db3a9aba3794c38ae1b7cade70dcade07086331b5cedc",
+      "baml_src/ns_eval/eval.baml": "7351617d2b32c6de59dd4b624ee6cda30fc3f94f46d7720b383637b6085d9d53",
+      "baml_src/ns_game/game.baml": "49dab53cb3ad5aab002f52e27f28ed4fe35898c673fdd90816ae4ed515ec0f39",
+      "baml_src/ns_research/matches.baml": "c2f4e78a941104c73615211f7e926c7d38ea376be8bf125ed00978ba3781a2fc",
+      "bridge/chess_bridge.py": "e6db6d9774c5b4611714499582641ff6e19562d097f77ab4e686d5103bbd117c",
+      "research/output/split.json": "027820393fcd8420e30e6970d5e2ef3efd7b7413e80f3f17a767722cc091f946",
+      "results/calibration/anchors_10000n.json": "4e6ea081296f3c0c1a9ed1b922331874f517fc35fb4b4f6b2827be34a22c9337"
+    },
+    "max_tokens": 512,
+    "quota_floor": 0.25,
+    "rates": {
+      "cc/claude-opus-5-5": [
+        4,
+        20
+      ],
+      "cx/gpt-6.2-astra": [
+        8,
+        40
+      ],
+      "cx/gpt-6.2-sol": [
+        8,
+        40
+      ],
+      "cx/gpt-6.3-astra": [
+        8,
+        40
+      ]
+    }
+  },
+  "engine_only": {
+    "cc/claude-opus-5-5(none)": {
+      "ci_high": 758.3821741865644,
+      "ci_low": -608.162414337154,
+      "elo": 75.10987992470523,
+      "games": 16
+    },
+    "cx/gpt-6.2-astra(low)": {
+      "ci_high": 1500.107966473293,
+      "ci_low": 1037.6156662563567,
+      "elo": 1268.8618163648248,
+      "games": 16
+    },
+    "cx/gpt-6.2-sol(low)": {
+      "ci_high": 1484.6550600804965,
+      "ci_low": 1054.680589784379,
+      "elo": 1269.6678249324377,
+      "games": 16
+    },
+    "cx/gpt-6.3-astra(low)": {
+      "ci_high": 2100.196230747697,
+      "ci_low": 1590.5692220666135,
+      "elo": 1845.3827264071554,
+      "games": 16
+    }
+  },
+  "games": 76,
+  "micro_usd": 65603632,
+  "models": {
+    "cc/claude-opus-5-5(none)": {
+      "all": [
+        0,
+        1,
+        21
+      ],
+      "calls": 859,
+      "elo": {
+        "ci_high": 704.1556186245657,
+        "ci_low": -676.7489033335946,
+        "elo": 13.703357645485548,
+        "games": 22
+      },
+      "engine": [
+        0,
+        1,
+        15
+      ],
+      "forfeits": 8,
+      "games": 22,
+      "head_to_head": [
+        0,
+        0,
+        6
+      ],
+      "micro_usd": 13893080,
+      "opponents": {
+        "FSF-Elo1200-10000n": [
+          0,
+          0,
+          2
+        ],
+        "FSF-Elo900-10000n": [
+          0,
+          0,
+          12
+        ],
+        "Stockfish-Elo1320-10000n": [
+          0,
+          1,
+          1
+        ],
+        "cx/gpt-6.2-astra(low)": [
+          0,
+          0,
+          2
+        ],
+        "cx/gpt-6.2-sol(low)": [
+          0,
+          0,
+          2
+        ],
+        "cx/gpt-6.3-astra(low)": [
+          0,
+          0,
+          2
+        ]
+      },
+      "starts": 9,
+      "truncated": 127
+    },
+    "cx/gpt-6.2-astra(low)": {
+      "all": [
+        10,
+        2,
+        10
+      ],
+      "calls": 691,
+      "elo": {
+        "ci_high": 1503.0358100483686,
+        "ci_low": 1075.177145430196,
+        "elo": 1289.1064777392824,
+        "games": 22
+      },
+      "engine": [
+        7,
+        1,
+        8
+      ],
+      "forfeits": 0,
+      "games": 22,
+      "head_to_head": [
+        3,
+        1,
+        2
+      ],
+      "micro_usd": 11911256,
+      "opponents": {
+        "FSF-Elo1200-10000n": [
+          1,
+          0,
+          3
+        ],
+        "FSF-Elo900-10000n": [
+          2,
+          0,
+          0
+        ],
+        "Stockfish-Elo1320-10000n": [
+          4,
+          0,
+          2
+        ],
+        "Stockfish-Elo1600-10000n": [
+          0,
+          1,
+          3
+        ],
+        "cc/claude-opus-5-5(none)": [
+          2,
+          0,
+          0
+        ],
+        "cx/gpt-6.2-sol(low)": [
+          1,
+          1,
+          0
+        ],
+        "cx/gpt-6.3-astra(low)": [
+          0,
+          0,
+          2
+        ]
+      },
+      "starts": 9,
+      "truncated": 0
+    },
+    "cx/gpt-6.2-sol(low)": {
+      "all": [
+        8,
+        8,
+        6
+      ],
+      "calls": 1011,
+      "elo": {
+        "ci_high": 1464.4768606489142,
+        "ci_low": 1061.4283503096872,
+        "elo": 1262.9526054793007,
+        "games": 22
+      },
+      "engine": [
+        6,
+        6,
+        4
+      ],
+      "forfeits": 0,
+      "games": 22,
+      "head_to_head": [
+        2,
+        2,
+        2
+      ],
+      "micro_usd": 23159152,
+      "opponents": {
+        "FSF-Elo1200-10000n": [
+          5,
+          3,
+          0
+        ],
+        "Stockfish-Elo1320-10000n": [
+          1,
+          3,
+          4
+        ],
+        "cc/claude-opus-5-5(none)": [
+          2,
+          0,
+          0
+        ],
+        "cx/gpt-6.2-astra(low)": [
+          0,
+          1,
+          1
+        ],
+        "cx/gpt-6.3-astra(low)": [
+          0,
+          1,
+          1
+        ]
+      },
+      "starts": 9,
+      "truncated": 0
+    },
+    "cx/gpt-6.3-astra(low)": {
+      "all": [
+        14,
+        6,
+        2
+      ],
+      "calls": 975,
+      "elo": {
+        "ci_high": 2088.9148997563643,
+        "ci_low": 1600.264062085394,
+        "elo": 1844.5894809208792,
+        "games": 22
+      },
+      "engine": [
+        9,
+        5,
+        2
+      ],
+      "forfeits": 0,
+      "games": 22,
+      "head_to_head": [
+        5,
+        1,
+        0
+      ],
+      "micro_usd": 16640144,
+      "opponents": {
+        "Stockfish-Elo1320-10000n": [
+          3,
+          2,
+          1
+        ],
+        "Stockfish-Elo1600-10000n": [
+          6,
+          3,
+          1
+        ],
+        "cc/claude-opus-5-5(none)": [
+          2,
+          0,
+          0
+        ],
+        "cx/gpt-6.2-astra(low)": [
+          2,
+          0,
+          0
+        ],
+        "cx/gpt-6.2-sol(low)": [
+          1,
+          1,
+          0
+        ]
+      },
+      "starts": 9,
+      "truncated": 0
+    }
+  },
+  "omit_start": {
+    "100": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 738.2348029410508,
+        "ci_low": -652.5618432598052,
+        "elo": 42.836479840622765,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1545.455585657421,
+        "ci_low": 1095.630680936921,
+        "elo": 1320.543133297171,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1515.8412756935109,
+        "ci_low": 1077.724084016565,
+        "elo": 1296.782679855038,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2189.896093742553,
+        "ci_low": 1650.1207804137402,
+        "elo": 1920.0084370781467,
+        "games": 20
+      }
+    },
+    "422": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 736.4836856462471,
+        "ci_low": -648.8953445271031,
+        "elo": 43.79417055957192,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1475.7279218582285,
+        "ci_low": 1024.5743214788758,
+        "elo": 1250.1511216685522,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1455.9390823712033,
+        "ci_low": 1032.9477249202737,
+        "elo": 1244.4434036457385,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2026.015863754657,
+        "ci_low": 1527.237696651819,
+        "elo": 1776.626780203238,
+        "games": 20
+      }
+    },
+    "47": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 784.4172689981021,
+        "ci_low": -555.3834999327398,
+        "elo": 114.5168845326812,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1491.5211822340523,
+        "ci_low": 1061.7409862278116,
+        "elo": 1276.631084230932,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1484.5698760692426,
+        "ci_low": 1074.4932418571548,
+        "elo": 1279.5315589631987,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2051.835813916957,
+        "ci_low": 1555.2321781383191,
+        "elo": 1803.5339960276378,
+        "games": 20
+      }
+    },
+    "477": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 732.1823831686312,
+        "ci_low": -658.7996702422043,
+        "elo": 36.69135646321347,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1592.8715310574426,
+        "ci_low": 1124.6050874852008,
+        "elo": 1358.7383092713217,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1444.1352593501138,
+        "ci_low": 1013.8222428977137,
+        "elo": 1228.9787511239138,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2136.0301540310093,
+        "ci_low": 1615.957284001534,
+        "elo": 1875.9937190162716,
+        "games": 20
+      }
+    },
+    "483": {
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1441.7406659806234,
+        "ci_low": 977.2678587749691,
+        "elo": 1209.5042623777963,
+        "games": 18
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1492.929744011726,
+        "ci_low": 1060.8548515472119,
+        "elo": 1276.892297779469,
+        "games": 18
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2117.6492765340913,
+        "ci_low": 1604.6010575359153,
+        "elo": 1861.1251670350032,
+        "games": 18
+      }
+    },
+    "535": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 758.3821741865644,
+        "ci_low": -608.162414337154,
+        "elo": 75.10987992470523,
+        "games": 16
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1500.107966473293,
+        "ci_low": 1037.6156662563567,
+        "elo": 1268.8618163648248,
+        "games": 16
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1484.6550600804965,
+        "ci_low": 1054.680589784379,
+        "elo": 1269.6678249324377,
+        "games": 16
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2100.196230747697,
+        "ci_low": 1590.5692220666135,
+        "elo": 1845.3827264071554,
+        "games": 16
+      }
+    },
+    "592": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 735.4122122146922,
+        "ci_low": -654.2408406601133,
+        "elo": 40.58568577728947,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1542.1798016265473,
+        "ci_low": 1087.6055445335626,
+        "elo": 1314.892673080055,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1474.9940419576021,
+        "ci_low": 1042.9193137472246,
+        "elo": 1258.9566778524133,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2085.826042124186,
+        "ci_low": 1568.1301468361507,
+        "elo": 1826.9780944801685,
+        "games": 20
+      }
+    },
+    "861": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 713.1881059603587,
+        "ci_low": -689.5315194808712,
+        "elo": 11.828293239743688,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1436.766546963975,
+        "ci_low": 965.5979308340628,
+        "elo": 1201.182238899019,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1427.1968919486535,
+        "ci_low": 993.7602071017009,
+        "elo": 1210.4785495251772,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2209.847355260116,
+        "ci_low": 1634.2823289067164,
+        "elo": 1922.0648420834161,
+        "games": 20
+      }
+    },
+    "894": {
+      "cc/claude-opus-5-5(none)": {
+        "ci_high": 743.3303003670741,
+        "ci_low": -642.6724229206644,
+        "elo": 50.328938723204836,
+        "games": 20
+      },
+      "cx/gpt-6.2-astra(low)": {
+        "ci_high": 1618.9271496001534,
+        "ci_low": 1165.5300063537302,
+        "elo": 1392.2285779769418,
+        "games": 20
+      },
+      "cx/gpt-6.2-sol(low)": {
+        "ci_high": 1516.8861837127902,
+        "ci_low": 1082.6679019447702,
+        "elo": 1299.7770428287802,
+        "games": 20
+      },
+      "cx/gpt-6.3-astra(low)": {
+        "ci_high": 2040.704761167919,
+        "ci_low": 1543.0618084595117,
+        "elo": 1791.8832848137154,
+        "games": 20
+      }
+    }
+  },
+  "starts": 9,
+  "termination": {
+    "checkmate": 53,
+    "insufficient_material": 5,
+    "max_moves": 2,
+    "stalemate": 1,
+    "threefold_repetition": 7,
+    "too_many_wrong_actions": 8
+  },
+  "transport": {
+    "9Router HTTP 503, stopping": 6
+  },
+  "white_advantage": 41.056190026791676,
+  "without_forfeits": {
+    "cc/claude-opus-5-5(none)": {
+      "ci_high": 921.7376953151736,
+      "ci_low": -435.01627396366547,
+      "elo": 243.3607106757541,
+      "games": 14
+    },
+    "cx/gpt-6.2-astra(low)": {
+      "ci_high": 1504.5618855936941,
+      "ci_low": 1077.2836884814737,
+      "elo": 1290.922787037584,
+      "games": 22
+    },
+    "cx/gpt-6.2-sol(low)": {
+      "ci_high": 1466.0838696968203,
+      "ci_low": 1063.3755438569233,
+      "elo": 1264.7297067768718,
+      "games": 22
+    },
+    "cx/gpt-6.3-astra(low)": {
+      "ci_high": 2090.027587072154,
+      "ci_low": 1601.1454879575285,
+      "elo": 1845.5865375148412,
+      "games": 22
+    }
+  }
+}
