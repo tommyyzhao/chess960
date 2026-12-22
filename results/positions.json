@@ -67,7 +67,7 @@
     "back_rank": "NRKNRQBB",
     "start_fen": "nrknrqbb/pppppppp/8/8/8/8/PPPPPPPP/NRKNRQBB w EBeb - 0 1",
     "is_control": false,
-    "games_played": 10
+    "games_played": 14
   },
   {
     "position_id": 192,
@@ -81,7 +81,7 @@
     "back_rank": "NQBBRKNR",
     "start_fen": "nqbbrknr/pppppppp/8/8/8/8/PPPPPPPP/NQBBRKNR w HEhe - 0 1",
     "is_control": false,
-    "games_played": 10
+    "games_played": 14
   },
   {
     "position_id": 295,
@@ -256,7 +256,7 @@
     "back_rank": "QRKBRNBN",
     "start_fen": "qrkbrnbn/pppppppp/8/8/8/8/PPPPPPPP/QRKBRNBN w EBeb - 0 1",
     "is_control": false,
-    "games_played": 0
+    "games_played": 2
   },
   {
     "position_id": 882,

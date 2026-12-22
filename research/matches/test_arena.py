@@ -45,7 +45,7 @@ class TestArena(unittest.TestCase):
                 a.Ledger(p)
 
     def test_plan(self):
-        for stage, n in [(0, 10), (1, 20)]:
+        for stage, n in [(0, 4), (1, 36)]:
             self.assertEqual(a.first(stage + 1), a.first(stage) + n)
             rows = a.fixtures(stage)
             self.assertEqual(len(rows), n)
@@ -112,7 +112,7 @@ class TestArena(unittest.TestCase):
             threading.Thread(target=s.serve_forever, daemon=True).start()
             try:
                 for idx, f in enumerate(
-                    [a.fixtures(0)[0], a.fixtures(0)[7], a.fixtures(1)[6]], start=999000
+                    [a.fixtures(0)[0], a.fixtures(0)[3], a.fixtures(1)[6]], start=999000
                 ):
                     p = a.BASE / f"{idx}.fixture"
                     if any(p.parent.glob(f"{idx}.*")):

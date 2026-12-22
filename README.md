@@ -6,7 +6,7 @@ FischerBench rates language models at Chess960 (Fischer Random). Shuffled back r
 
 ## Ratings
 
-- **Fit:** joint Davidson-Bradley-Terry with a White advantage term, over 931 schema-3 games from 37 starting positions, including 32 standard-chess (#518) controls.
+- **Fit:** joint Davidson-Bradley-Terry with a White advantage term, over 1,039 schema-3 games from 45 starting positions, including 32 standard-chess (#518) controls.
 - **Scale:** pinned at `Stockfish-Elo1320-10000n = 1320`. This is an internal scale, not a FIDE or Lichess rating.
 - **Human anchoring:** the Lichess bot `fischer_bench` plays that exact anchor against human Chess960 challengers, so the pin can be mapped to human ratings.
 - **Harness:** current arena games give every model `max_tokens` 32768 and provider-default temperature. Raw replies are kept for every game.

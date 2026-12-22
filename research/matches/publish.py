@@ -1,4 +1,4 @@
-"""Copy replay-verified arena-v2 games into results/games_v3 for the leaderboard export."""
+"""Copy replay-verified arena-v3 games into results/games_v3 for the leaderboard export."""
 
 import json
 import re
@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research"))
 from audit import check_game  # noqa: E402
 
-SRC = ROOT / "research/work/arena-v2"
+SRC = ROOT / "research/work/arena-v3"
 DST = ROOT / "results/games_v3"
 
 

@@ -1,7 +1,7 @@
 // Small, isolated arena. All model traffic goes through the metered loopback proxy.
-type Endpoint = "gaip/gemini-4-carbon" | "gaip/gemini-4-neon" | "gaip/gemini-4-hydrogen" | "gaip/gemini-3.5-flash-lite" | "cc/claude-opus-5-5";
+type Endpoint = "cc/claude-opus-5-6" | "cc/claude-sonnet-5-6" | "cc/claude-opus-5-5" | "cc/claude-sonnet-5-5" | "cc/claude-haiku-5-5" | "cc/claude-fable-5-2";
 
-type Participant = Endpoint | "sf1320" | "sf1600" | "fsf1200" | "fsf900";
+type Participant = Endpoint | "sf1320" | "sf1600" | "sf1900" | "fsf1200" | "fsf900";
 
 class Fixture {
     position: int,
@@ -13,6 +13,7 @@ function arena_player(id: Participant, port: int) -> root.game.Player throws nev
     match (id) {
         "sf1320" => root.game.EnginePlayer.stockfish_elo(1320, movetime_ms = 0, nodes = 10000),
         "sf1600" => root.game.EnginePlayer.stockfish_elo(1600, movetime_ms = 0, nodes = 10000),
+        "sf1900" => root.game.EnginePlayer.stockfish_elo(1900, movetime_ms = 0, nodes = 10000),
         "fsf1200" => root.game.EnginePlayer.fairy(1200, movetime_ms = 0, nodes = 10000),
         "fsf900" => root.game.EnginePlayer.fairy(900, movetime_ms = 0, nodes = 10000),
         // Same settings for every model: low effort (lowest level all four routes
@@ -39,7 +40,7 @@ function play_fixture(index: int) -> string throws root.game.GameError {
             message: "invalid local arena arguments",
         };
     }
-    let key = `research/work/arena-v2/${index}`;
+    let key = `research/work/arena-v3/${index}`;
     let f = baml.json.decode<Fixture>(baml.fs.read(`${key}.fixture`));
     if (f.position == 518 || f.white == f.black || baml.fs.exists(`${key}.json`)) {
         throw baml.errors.InvalidArgument {

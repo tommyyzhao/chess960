@@ -9,10 +9,10 @@ from design import ROOT, OUT, WORK, save, digest
 from reference import sha
 from pilot import quota
 
-# v2 cohort. The v1 cohort (WORK / "matches") capped
+# v3 cohort: Claude 5.6. The v1 cohort (WORK / "matches") capped
 # replies at 512 tokens.
-BASE = WORK / "arena-v2"
-RAW = Path.home() / "Projects/private-archives/chess960/evidence/arena-v2-20261213/raw"
+BASE = WORK / "arena-v3"
+RAW = Path.home() / "Projects/private-archives/opensource/chess960/evidence/arena-claude56-20261221/raw"
 GATEWAY = ("127.0.0.1", 20130)
 EFFORT = "low"  # lowest level every route accepts (Astra rejects "none")
 MAX_TOKENS = 32768  # leaderboard ceiling; a move never needs more
@@ -34,20 +34,24 @@ def tokens(route, usage):
     if x <= 0:
         raise ValueError("Gateway usage accounting changed")
     return dict(prompt_tokens=x, completion_tokens=y)
-# USD per 1M input/output tokens. Gemini: ai.google.dev pricing, 13 Dec 2026
-# (output includes thinking). Opus: subscription, gateway reference rate.
-# Codex routes return after the 19 Dec credit reset.
+# Reference USD per 1M input/output tokens, for the cap only: every route here is
+# subscription. The 5.6 rates are assumed equal to 5.5.
 RATES = {
-    "gaip/gemini-4-carbon": [4, 20],
-    "gaip/gemini-4-neon": [3, 15],
-    "gaip/gemini-4-hydrogen": [1.5, 7.5],
-    "gaip/gemini-3.5-flash-lite": [0.3, 2.5],
+    "cc/claude-opus-5-6": [4, 20],
+    "cc/claude-sonnet-5-6": [3, 15],
     "cc/claude-opus-5-5": [4, 20],
+    "cc/claude-sonnet-5-5": [3, 15],
+    "cc/claude-haiku-5-5": [0.8, 4],
+    "cc/claude-fable-5-2": [10, 50],
 }
 NAMES = list(RATES)
+NEW = NAMES[:2]  # models under test; the rest are head-to-head opponents only
+PAIRS = [p for p in itertools.combinations(NAMES, 2) if p[0] in NEW]
+STARTS = 2  # openings per pairing, both colors each
 ENGINES = {
     "sf1320": "Stockfish-Elo1320-10000n",
     "sf1600": "Stockfish-Elo1600-10000n",
+    "sf1900": "Stockfish-Elo1900-10000n",
     "fsf1200": "FSF-Elo1200-10000n",
     "fsf900": "FSF-Elo900-10000n",
 }
@@ -55,8 +59,8 @@ CAP = 0  # micro-USD reference budget, set from --budget
 
 
 def first(stage):
-    n = len(NAMES)  # stage 0: 2n engine games, 1: n(n-1) round robin, then 2n each
-    return [0, 2 * n][stage] if stage < 2 else 2 * n + n * (n - 1) + (stage - 2) * 2 * n
+    n = 2 * len(NEW)  # stage 0: n engine games, 1: head-to-heads, then n each
+    return [0, n][stage] if stage < 2 else (stage - 1) * n + len(PAIRS) * STARTS * 2
 
 
 def read(path):
@@ -191,13 +195,14 @@ def fixtures(stage):
     pos = public[stage]
     if stage == 1:
         return [
-            dict(position=public[64 + k], white=w, black=b)
-            for k, (x, y) in enumerate(itertools.combinations(NAMES, 2))
+            dict(position=public[64 + STARTS * k + j], white=w, black=b)
+            for k, (x, y) in enumerate(PAIRS)
+            for j in range(STARTS)
             for w, b in [(x, y), (y, x)]
         ]
     else:
         pairs = []
-        for r in NAMES:
+        for r in NEW:
             anchor = "sf1320"
             if stage >= 2:
                 outcomes = []
@@ -219,10 +224,10 @@ def fixtures(stage):
                             0.5 if g["winner"] == "draw" else int(f[g["winner"]] == r),
                         )
                     )
-                ladder = ["fsf900", "fsf1200", "sf1320", "sf1600"]
+                ladder = ["fsf900", "fsf1200", "sf1320", "sf1600", "sf1900"]
                 last = ladder.index(outcomes[-1][0])
                 score = outcomes[-1][1] + outcomes[-2][1]
-                anchor = ladder[max(0, min(3, last + (score > 1) - (score < 1)))]
+                anchor = ladder[max(0, min(len(ladder) - 1, last + (score > 1) - (score < 1)))]
             pairs.append((r, anchor))
     return [
         dict(position=pos, white=w, black=b)
