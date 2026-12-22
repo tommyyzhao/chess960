@@ -2,8 +2,9 @@
 
 The engine call is the bridge's own EnginePool.play with the arena's settings (10,000 nodes,
 Threads=1, Hash=64, UCI_LimitStrength), so the Lichess rating applies to the same player the
-LLMs faced. Accepts only Chess960 challenges with a real-time clock, from humans or from bots whose
-recent rated Chess960 games were mostly against humans (so their rating is human-anchored).
+LLMs faced. Accepts real-time Chess960 from humans, or from bots whose recent rated Chess960 games
+were mostly against humans (so their rating is human-anchored). Also accepts standard chess from
+humans at 3+ minutes: challengers rarely have an established Chess960 rating, but do have a standard one.
 
   bridge/.venv/bin/python research/lichess/anchor_bot.py sf1320 --token-file ~/.config/fischerbench/lichess.token
 """
@@ -31,6 +32,7 @@ ANCHORS = {  # name -> (engine kind, UCI_Elo); must match ns_research/matches.ba
     "fsf900": ("fairy-stockfish", 900),
 }
 NODES = 10000
+MIN_STANDARD_CLOCK = 180  # seconds, initial time; shorter games mostly measure flagging
 MAX_GAMES = 4  # ponytail: fixed concurrency cap; raise if humans queue up
 BOT_SAMPLE, BOT_MIN_GAMES, BOT_MIN_HUMAN = 100, 20, 0.5  # a bot needs >=20 of its last 100 rated 960 games, >=50% vs humans
 BOT_SHARE = {}  # bot id -> (human games, games) from the check, copied into its game records
@@ -96,15 +98,19 @@ def on_challenge(c):
     uid = c["challenger"]["id"]
     if uid == ME:
         return
+    standard = c["variant"]["key"] == "standard"
+    bot = c["challenger"].get("title") == "BOT"
     reason = (
-        "variant" if c["variant"]["key"] != "chess960"
+        "variant" if c["variant"]["key"] not in ("chess960", "standard")
         else "timeControl" if c["timeControl"]["type"] != "clock"
+        else "noBot" if standard and bot
+        else "tooFast" if standard and c["timeControl"]["limit"] < MIN_STANDARD_CLOCK
         else "later" if len(ACTIVE) >= MAX_GAMES
-        else "noBot" if c["challenger"].get("title") == "BOT" and not bot_ok(uid)
+        else "noBot" if bot and not bot_ok(uid)
         else None
     )
-    share = f" human={BOT_SHARE[uid][0]}/{BOT_SHARE[uid][1]}" if c["challenger"].get("title") == "BOT" and uid in BOT_SHARE else ""
-    log(f"challenge {c['id']} from {uid} {c['speed']} rated={c['rated']}{share} -> {reason or 'accept'}")
+    share = f" human={BOT_SHARE[uid][0]}/{BOT_SHARE[uid][1]}" if bot and uid in BOT_SHARE else ""
+    log(f"challenge {c['id']} from {uid} {c['variant']['key']} {c['speed']} rated={c['rated']}{share} -> {reason or 'accept'}")
     if reason:
         post(f"/api/challenge/{c['id']}/decline", {"reason": reason})
     else:
@@ -139,8 +145,9 @@ def play(gid, kind, elo):
             t = time.monotonic()
             mv = pool.play(board, kind, 0, 0, uci_elo=elo, nodes=NODES)
             done = len(moves)
-            post(f"/api/bot/game/{gid}/move/{mv.uci()}")
-            rec["moves"].append({"ply": done, "uci": mv.uci(), "ms": round((time.monotonic() - t) * 1000)})
+            uci = board.uci(mv, chess960=rec["header"]["variant"]["key"] == "chess960")  # standard castling is e1g1, not e1h1
+            post(f"/api/bot/game/{gid}/move/{uci}")
+            rec["moves"].append({"ply": done, "uci": uci, "ms": round((time.monotonic() - t) * 1000)})
     except Exception as e:  # keep the bot alive; the game record notes the failure
         rec["error"] = repr(e)
         log(f"game {gid}: {e!r}")
