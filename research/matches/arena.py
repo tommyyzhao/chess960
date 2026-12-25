@@ -7,12 +7,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from design import ROOT, OUT, WORK, save, digest
 from reference import sha
-from pilot import quota
+import pilot
 
-# v3 cohort: Claude 5.6. The v1 cohort (WORK / "matches") capped
-# replies at 512 tokens.
-BASE = WORK / "arena-v3"
-RAW = Path.home() / "Projects/private-archives/opensource/chess960/evidence/arena-claude56-20261221/raw"
+# v4 cohort: Claude 5.6 vs Gemini 4, head-to-head only (stage 1).
+BASE = WORK / "arena-v4"
+RAW = Path.home() / "Projects/private-archives/opensource/chess960/evidence/arena-gemini-h2h-20261224/raw"
 GATEWAY = ("127.0.0.1", 20130)
 EFFORT = "low"  # lowest level every route accepts (Astra rejects "none")
 MAX_TOKENS = 32768  # leaderboard ceiling; a move never needs more
@@ -21,6 +20,15 @@ MAX_TOKENS = 32768  # leaderboard ceiling; a move never needs more
 # and non-streamed gaip replies put thinking tokens in prompt_tokens, not
 # completion_tokens. Google bills thinking as output.
 USAGE_PAD = 2000
+
+
+def quota(provider):
+    # pilot.quota skips plans with no reading; pilot.py is hash-frozen, so block here.
+    last = (pilot.HOME / "plan-quota/quota.jsonl").read_bytes().splitlines()[-1]
+    target = {"cc": "claude", "cx": "codex"}[provider]
+    if not all(p.get("quotas") for p in json.loads(last)["plans"] if p["provider"] == target):
+        raise RuntimeError("Missing quota reading")
+    pilot.quota(provider)
 
 
 def tokens(route, usage):
@@ -39,15 +47,13 @@ def tokens(route, usage):
 RATES = {
     "cc/claude-opus-5-6": [4, 20],
     "cc/claude-sonnet-5-6": [3, 15],
-    "cc/claude-opus-5-5": [4, 20],
-    "cc/claude-sonnet-5-5": [3, 15],
-    "cc/claude-haiku-5-5": [0.8, 4],
-    "cc/claude-fable-5-2": [10, 50],
+    "gaip/gemini-4-neon": [3, 15],
+    "gaip/gemini-4-hydrogen": [1.5, 7.5],
 }
 NAMES = list(RATES)
-NEW = NAMES[:2]  # models under test; the rest are head-to-head opponents only
-PAIRS = [p for p in itertools.combinations(NAMES, 2) if p[0] in NEW]
-STARTS = 2  # openings per pairing, both colors each
+NEW = []  # no engine games in this cohort
+PAIRS = [(NAMES[0], NAMES[2]), (NAMES[1], NAMES[3])]
+STARTS = 5  # openings per pairing, both colors each
 ENGINES = {
     "sf1320": "Stockfish-Elo1320-10000n",
     "sf1600": "Stockfish-Elo1600-10000n",
@@ -394,6 +400,7 @@ def play(s, i, f):
         TRIAL_TOKEN=secret,
         TRIAL_GUARD_PORT=str(s.server_port),
         CHESS960_CAPTURE_THINKING="false",
+        BAML_TELEMETRY="low",  # the guard proxy already saves raw replies
     )
     try:
         with (BASE / f"{i}.log").open("a") as h:

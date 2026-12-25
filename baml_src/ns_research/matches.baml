@@ -1,5 +1,5 @@
 // Small, isolated arena. All model traffic goes through the metered loopback proxy.
-type Endpoint = "cc/claude-opus-5-6" | "cc/claude-sonnet-5-6" | "cc/claude-opus-5-5" | "cc/claude-sonnet-5-5" | "cc/claude-haiku-5-5" | "cc/claude-fable-5-2";
+type Endpoint = "cc/claude-opus-5-6" | "cc/claude-sonnet-5-6" | "gaip/gemini-4-neon" | "gaip/gemini-4-hydrogen";
 
 type Participant = Endpoint | "sf1320" | "sf1600" | "sf1900" | "fsf1200" | "fsf900";
 
@@ -40,7 +40,7 @@ function play_fixture(index: int) -> string throws root.game.GameError {
             message: "invalid local arena arguments",
         };
     }
-    let key = `research/work/arena-v3/${index}`;
+    let key = `research/work/arena-v4/${index}`;
     let f = baml.json.decode<Fixture>(baml.fs.read(`${key}.fixture`));
     if (f.position == 518 || f.white == f.black || baml.fs.exists(`${key}.json`)) {
         throw baml.errors.InvalidArgument {

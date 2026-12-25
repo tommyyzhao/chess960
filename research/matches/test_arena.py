@@ -1,4 +1,4 @@
-import unittest, tempfile, threading
+import datetime as dt, json, unittest, tempfile, threading
 from unittest.mock import patch
 from pathlib import Path
 import arena as a
@@ -45,7 +45,7 @@ class TestArena(unittest.TestCase):
                 a.Ledger(p)
 
     def test_plan(self):
-        for stage, n in [(0, 4), (1, 36)]:
+        for stage, n in [(1, 20)]:
             self.assertEqual(a.first(stage + 1), a.first(stage) + n)
             rows = a.fixtures(stage)
             self.assertEqual(len(rows), n)
@@ -56,9 +56,9 @@ class TestArena(unittest.TestCase):
                 self.assertNotEqual(x["position"], 518)
 
     def test_guard(self):
-        f = a.fixtures(0)[0]
+        f = a.fixtures(1)[0]
         for data in (
-            {"model": a.NAMES[2]},
+            {"model": a.NAMES[3]},
             {"max_tokens": 512},
             {"reasoning_effort": "none"},
             {"temperature": 0},
@@ -82,6 +82,21 @@ class TestArena(unittest.TestCase):
                          dict(prompt_tokens=69, completion_tokens=94))
         with self.assertRaises(ValueError):
             a.tokens("cc/claude-opus-5-5", dict(prompt_tokens=69, completion_tokens=94))
+
+    def test_quota(self):
+        ok = dict(provider="claude", quotas={"5h": dict(used=10, total=100)})
+        full = dict(provider="claude", quotas={"5h": dict(used=100, total=100)})
+        for plans, passes in [([ok], 1), ([ok, full], 0), ([ok, ok | dict(quotas={})], 0), ([], 0)]:
+            with tempfile.TemporaryDirectory() as t, patch.object(a.pilot, "HOME", Path(t)):
+                (Path(t) / "plan-quota").mkdir()
+                (Path(t) / "plan-quota/quota.jsonl").write_text(
+                    json.dumps(dict(utc=dt.datetime.now(dt.UTC).isoformat(), plans=plans)) + "\n"
+                )
+                if passes:
+                    a.quota("cc")
+                else:
+                    with self.assertRaises(RuntimeError):
+                        a.quota("cc")
 
     def test_assemble(self):
         sse = [
@@ -112,7 +127,7 @@ class TestArena(unittest.TestCase):
             threading.Thread(target=s.serve_forever, daemon=True).start()
             try:
                 for idx, f in enumerate(
-                    [a.fixtures(0)[0], a.fixtures(0)[3], a.fixtures(1)[6]], start=999000
+                    [a.fixtures(1)[i] for i in (0, 1, 10)], start=999000
                 ):
                     p = a.BASE / f"{idx}.fixture"
                     if any(p.parent.glob(f"{idx}.*")):
@@ -121,10 +136,7 @@ class TestArena(unittest.TestCase):
                     try:
                         a.play(s, idx, f)
                         g = a.read(p.with_suffix(".json"))
-                        self.assertEqual(
-                            g["forfeited_by"],
-                            "black" if f["white"] == "sf1320" else "white",
-                        )
+                        self.assertEqual(g["forfeited_by"], "white")
                         self.assertEqual(g[g["forfeited_by"] + "_dialog_turns"], 3)
                     finally:
                         for x in p.parent.glob(f"{idx}.*"):
