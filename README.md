@@ -1,14 +1,13 @@
 # FischerBench
 
-[Chess960 leaderboard](https://tommyyzhao.github.io/chess960/) · [Arena protocol](research/matches/README.md) · [Lichess anchor bot](https://lichess.org/@/fischer_bench)
+[Chess960 leaderboard](https://tommyyzhao.github.io/chess960/) · [Arena protocol](research/matches/README.md)
 
 FischerBench rates language models at Chess960 (Fischer Random). Shuffled back ranks take memorized opening theory out of play from move one. It is a ground-up rewrite of [llm_chess](https://github.com/maxim-saplin/llm_chess) in [BAML](https://github.com/boundaryml/baml), with a deterministic `python-chess` plus Stockfish/Fairy-Stockfish bridge (`Threads=1`, `Hash=64`, fixed 10,000-node anchors).
 
 ## Ratings
 
-- **Fit:** joint Davidson-Bradley-Terry with a White advantage term, over 1,039 schema-3 games from 45 starting positions, including 32 standard-chess (#518) controls.
+- **Fit:** joint Davidson-Bradley-Terry with a White advantage term, over 1,046 schema-3 games from 45 starting positions, including 32 standard-chess (#518) controls.
 - **Scale:** pinned at `Stockfish-Elo1320-10000n = 1320`. This is an internal scale, not a FIDE or Lichess rating.
-- **Human anchoring:** the Lichess bot `fischer_bench` plays that exact anchor against human Chess960 challengers, so the pin can be mapped to human ratings.
 - **Harness:** current arena games give every model `max_tokens` 32768 and provider-default temperature. Raw replies are kept for every game.
 
 ## Reproduce
